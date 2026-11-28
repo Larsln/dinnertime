@@ -176,6 +176,41 @@ class SideTest extends TestCase
         $this->assertNotContains('shares', $reasons->pluck('reasons.*.type')->flatten()->all());
     }
 
+    public function test_a_suggested_dish_comes_with_a_side_and_a_side_is_never_suggested_alone(): void
+    {
+        $body = [
+            'from' => '2026-11-16',
+            'to' => '2026-11-17',
+            'slots' => [['date' => '2026-11-16', 'meal' => 'dinner'], ['date' => '2026-11-17', 'meal' => 'dinner']],
+        ];
+
+        $suggestion = $this->postJson('/api/v1/meal-plan/suggest', $body)->assertOk()->assertJsonCount(2, 'data');
+
+        $this->assertSame(['Schnitzel', 'Schnitzel'], $suggestion->json('data.*.recipe.title'));
+        $this->assertEqualsCanonicalizing(['Fritten', 'Reis'], $suggestion->json('data.*.side.title'));
+
+        $this->postJson('/api/v1/dinner-rounds')->assertCreated()->assertJsonCount(1, 'data.cards');
+    }
+
+    public function test_a_batch_plans_dishes_with_their_sides(): void
+    {
+        $entry = ['date' => '2026-11-18', 'meal' => 'dinner', 'recipe_id' => $this->schnitzel->id, 'servings' => 4];
+
+        $this->postJson('/api/v1/meal-plan/batch', ['entries' => [
+            [...$entry, 'side_recipe_ids' => [$this->rice->id]],
+            [...$entry, 'date' => '2026-11-20', 'side_recipe_ids' => [$this->rice->id]],
+        ]])->assertCreated()->assertJsonCount(2, 'data');
+
+        $side = MealPlanEntry::whereNotNull('parent_id')->orderBy('date')->get();
+        $this->assertSame([$this->rice->id, $this->rice->id], $side->pluck('recipe_id')->all());
+        $this->assertSame('2026-11-18', $side[0]->date->toDateString());
+        $this->assertSame(4, $side[0]->servings);
+
+        $this->postJson('/api/v1/meal-plan/batch', ['entries' => [[...$entry, 'date' => '2026-11-19', 'side_recipe_ids' => [$this->noodles->id]]]])
+            ->assertUnprocessable();
+        $this->assertSame(4, MealPlanEntry::count());
+    }
+
     private function side(string $title, string $kind): Recipe
     {
         $recipe = $this->recipe($title, [[$this->product("{$title} Zutat"), 1]]);

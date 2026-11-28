@@ -40,6 +40,8 @@ export const router = createRouter({
                     props: (route) => ({
                         id: Number(route.params.id),
                         initialServings: servingsOf(route.query.servings),
+                        mealId: Number(route.query.meal) || undefined,
+                        mealDate: typeof route.query.date === 'string' ? route.query.date : undefined,
                     }),
                 },
                 {

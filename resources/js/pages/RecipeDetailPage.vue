@@ -11,6 +11,7 @@ import { useToasts } from '@/composables/useToasts';
 import { toIsoDate } from '@/lib/dates';
 import { formatNumber, formatQuantity } from '@/lib/format';
 import { scaledStepSegments } from '@/lib/stepText';
+import MealPartsNav from '@/components/MealPartsNav.vue';
 import PlanEntryDialog from '@/components/PlanEntryDialog.vue';
 import { useHouseholdSettings } from '@/composables/useHouseholdSettings';
 import RatingControl from '@/components/RatingControl.vue';
@@ -26,12 +27,14 @@ import TabItem from '@/components/ui/TabItem.vue';
  * A recipe with ingredients scaled to the chosen number of servings, the
  * member's rating and favorite mark. Narrow screens switch between
  * ingredients and method, wide ones show both. Opens with the household's
- * usual number of servings unless the link names another one. A video
- * kept on the server can be watched in place.
+ * usual number of servings unless the link names another one. Opened
+ * from a planned meal it leads to everything else cooked for that meal.
+ * A video kept on the server can be watched in place.
  */
-const props = withDefaults(defineProps<{ id: number; initialServings?: number }>(), {
-    initialServings: undefined,
-});
+const props = withDefaults(
+    defineProps<{ id: number; initialServings?: number; mealId?: number; mealDate?: string }>(),
+    { initialServings: undefined, mealId: undefined, mealDate: undefined },
+);
 
 const { t, locale } = useI18n();
 const router = useRouter();
@@ -145,6 +148,7 @@ const remove = useMutation({
 
 <template>
     <article v-if="recipe.data.value" class="space-y-8">
+        <MealPartsNav v-if="mealId && mealDate" :meal-id="mealId" :date="mealDate" :recipe-id="id" />
         <header class="grid gap-6" :class="{ 'md:grid-cols-[18rem_1fr]': recipe.data.value.cover_url }">
             <img
                 v-if="recipe.data.value.cover_url"

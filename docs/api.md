@@ -357,7 +357,7 @@ or `import`.
 | POST | `/meal-plan/shift` | `from`, `days` (−14 to 14, not 0) | The Entries that moved: all not cooked from that day on |
 | GET | `/meal-plan/reasons` | `?from=&to=` | `{data: [{entry_id, reasons: [Reason]}]}` for the entries of the period |
 | POST | `/meal-plan/suggest` | PlanRequest | List of Suggestion plus `meta.candidate_count`; nothing is saved |
-| POST | `/meal-plan/batch` | `entries: [{date, meal, recipe_id, servings}]` | The Entries that were added, `201` |
+| POST | `/meal-plan/batch` | `entries: [{date, meal, recipe_id, servings, side_recipe_ids?}]` | The Entries of the dishes that were added, `201`; their sides are added with them |
 
 **Entry:** `{id, parent_id, makes_product_id, date, meal, servings, portions, guests,
 eaters: [{user_id, name, factor}]|null, portion_feedback: [{user_id,
@@ -448,8 +448,11 @@ every change.
 - `avoid: [{date, meal, recipe_id}]` (optional): recipes not to suggest for a
   slot again, used to re-roll a single meal.
 
-**Suggestion:** `{date, meal, recipe: RecipeSummary, kept, reasons: [Reason]}`, ordered by day and
-meal. Every call may answer with a different plan. `meta.candidate_count` is
+**Suggestion:** `{date, meal, recipe: RecipeSummary, side: RecipeSummary|null, kept, reasons: [Reason]}`,
+ordered by day and meal. `side` proposes one of the sides a dish is served
+with; send it back as `side_recipe_ids` of the batch to plan it. A recipe
+that is a side itself is never suggested alone, neither here nor in a
+dinner round. Every call may answer with a different plan. `meta.candidate_count` is
 the number of recipes that were eligible.
 
 ## Pantry

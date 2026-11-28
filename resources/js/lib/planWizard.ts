@@ -19,15 +19,18 @@ export interface Suggestion {
     date: string;
     meal: MealType;
     recipe: RecipeSummary;
+    side: RecipeSummary | null;
     kept: boolean;
     reasons: PlanReason[];
 }
 
 /**
- * Suggestion as shown in the preview, where the user can lock it.
+ * Suggestion as shown in the preview, where the user can lock it and
+ * decline the side proposed with it.
  */
 export interface PreviewRow extends Suggestion {
     locked: boolean;
+    servesSide: boolean;
 }
 
 export interface SuggestBody {
@@ -64,7 +67,7 @@ export function defaultPreferences(): PlanPreferences {
     };
 }
 
-function pin(row: Suggestion): SlotPin {
+function pin(row: Pick<Suggestion, 'date' | 'meal' | 'recipe'>): SlotPin {
     return { date: row.date, meal: row.meal, recipe_id: row.recipe.id };
 }
 
@@ -84,10 +87,28 @@ export function pinsForReroll(rows: PreviewRow[], target: PreviewRow): Pick<Sugg
 }
 
 /**
- * Take over a new suggestion while remembering which rows are locked.
+ * Take over a new suggestion while remembering which rows are locked. A
+ * dish that stays keeps its side and whether it was declined.
  */
 export function mergeSuggestion(previous: PreviewRow[], suggestion: Suggestion[]): PreviewRow[] {
-    const locked = new Set(previous.filter((row) => row.locked).map((row) => `${row.date}|${row.meal}`));
+    const before = new Map(previous.map((row) => [`${row.date}|${row.meal}`, row]));
 
-    return suggestion.map((row) => ({ ...row, locked: locked.has(`${row.date}|${row.meal}`) }));
+    return suggestion.map((row) => {
+        const old = before.get(`${row.date}|${row.meal}`);
+        const stays = old?.recipe.id === row.recipe.id ? old : undefined;
+
+        return {
+            ...row,
+            side: stays ? stays.side : (row.side ?? null),
+            servesSide: stays?.servesSide ?? true,
+            locked: old?.locked ?? false,
+        };
+    });
+}
+
+/**
+ * The sides to plan with a row.
+ */
+export function sideIdsOf(row: PreviewRow): number[] {
+    return row.side && row.servesSide ? [row.side.id] : [];
 }

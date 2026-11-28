@@ -6,6 +6,7 @@ import { Users, UtensilsCrossed } from 'lucide-vue-next';
 import type { MealPlanEntry } from '@/api/types';
 import { daysUntil } from '@/lib/dates';
 import { formatLongDay, formatNumber } from '@/lib/format';
+import { cookingRoute } from '@/lib/planSides';
 
 /**
  * The next meal to cook as a wide banner that opens its recipe scaled to
@@ -30,7 +31,7 @@ const day = computed(() => {
 
 <template>
     <RouterLink
-        :to="{ name: 'recipe', params: { id: entry.recipe.id }, query: { servings: entry.portions } }"
+        :to="cookingRoute(entry)"
         class="group grid overflow-hidden rounded-card border border-line bg-surface transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:grid-cols-[2fr_3fr]"
     >
         <div

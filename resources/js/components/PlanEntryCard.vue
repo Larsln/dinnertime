@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Pencil, Trash2, Users, UtensilsCrossed } from 'l
 import type { MealPlanEntry, PlanReason } from '@/api/types';
 import { daysUntil } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
+import { cookingRoute } from '@/lib/planSides';
 import PlanReasons from '@/components/PlanReasons.vue';
 import PlanSideRow from '@/components/PlanSideRow.vue';
 import PortionVerdictField from '@/components/PortionVerdictField.vue';
@@ -55,7 +56,7 @@ const actions = computed(() => [
         :class="isCooked ? 'bg-sunken' : 'bg-surface'"
     >
         <RouterLink
-            :to="{ name: 'recipe', params: { id: entry.recipe.id } }"
+            :to="cookingRoute(entry)"
             class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-field bg-accent-soft"
             :aria-label="entry.recipe.title"
         >
@@ -76,7 +77,7 @@ const actions = computed(() => [
                 {{ t(`meals.${entry.meal}`) }}
             </p>
             <RouterLink
-                :to="{ name: 'recipe', params: { id: entry.recipe.id } }"
+                :to="cookingRoute(entry)"
                 class="line-clamp-2 font-semibold hover:text-accent-deep"
                 :class="isCooked ? 'text-ink-muted line-through' : 'text-ink'"
             >

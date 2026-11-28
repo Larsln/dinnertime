@@ -61,8 +61,15 @@ export const mealPlanApi = {
         ),
     suggest: (body: SuggestBody) =>
         api.post<{ data: Suggestion[]; meta: { candidate_count: number } }>('/meal-plan/suggest', body),
-    saveBatch: (entries: { date: string; meal: MealType; recipe_id: number; servings: number }[]) =>
-        data(api.post<{ data: MealPlanEntry[] }>('/meal-plan/batch', { entries })),
+    saveBatch: (
+        entries: {
+            date: string;
+            meal: MealType;
+            recipe_id: number;
+            servings: number;
+            side_recipe_ids?: number[];
+        }[],
+    ) => data(api.post<{ data: MealPlanEntry[] }>('/meal-plan/batch', { entries })),
 };
 
 export const pantryApi = {

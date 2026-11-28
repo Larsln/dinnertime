@@ -6,6 +6,7 @@ import { X } from 'lucide-vue-next';
 import type { MealPlanEntry } from '@/api/types';
 import { daysUntil } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
+import { cookingRoute } from '@/lib/planSides';
 import PortionVerdictField from '@/components/PortionVerdictField.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 
@@ -35,10 +36,7 @@ const isEaten = computed(() => props.side.cooked_at !== null || daysUntil(props.
 <template>
     <li class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <span class="text-ink-muted">{{ t(part ? 'plan.parts.homemade' : 'plan.sides.with') }}</span>
-        <RouterLink
-            :to="{ name: 'recipe', params: { id: side.recipe.id }, query: { servings: side.portions } }"
-            class="font-medium text-ink hover:text-accent-deep"
-        >
+        <RouterLink :to="cookingRoute(side)" class="font-medium text-ink hover:text-accent-deep">
             {{ side.recipe.title }}
         </RouterLink>
         <span class="text-xs text-ink-muted">{{ amount }}</span>

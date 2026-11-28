@@ -216,6 +216,7 @@ const messages: typeof de = {
         },
         createList: 'Shopping list',
     },
+    cooking: { title: 'This meal', side: 'side', homemade: 'homemade' },
     upNext: { tomorrow: 'Tomorrow', with: 'with {sides}' },
     dinner: {
         shortcut: 'Rather something else? Decide together',

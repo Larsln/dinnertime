@@ -10,6 +10,7 @@ use App\Http\Requests\SuggestMealPlanRequest;
 use App\Http\Resources\MealPlanEntryResource;
 use App\Http\Resources\SlotAssignmentResource;
 use App\Models\MealPlanEntry;
+use App\Models\Recipe;
 use App\Services\Homemade\HomemadeParts;
 use App\Services\HouseholdSettings;
 use App\Services\Planning\MealPlanGenerator;
@@ -20,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -157,10 +159,10 @@ class MealPlanController extends Controller
     }
 
     /**
-     * Schedule several recipes at once. Shopping lists covering the days
-     * follow.
+     * Schedule several recipes at once, each with the sides named for it.
+     * Shopping lists covering the days follow.
      */
-    public function storeBatch(Request $request, ShoppingListRefresher $lists, PortionPlanner $portions): JsonResponse
+    public function storeBatch(Request $request, ShoppingListRefresher $lists, PortionPlanner $portions, MealSides $sides): JsonResponse
     {
         $data = $request->validate([
             'entries' => ['required', 'array', 'min:1'],
@@ -168,14 +170,17 @@ class MealPlanController extends Controller
             'entries.*.meal' => ['required', Rule::enum(MealType::class)],
             'entries.*.recipe_id' => ['required', 'integer', 'exists:recipes,id'],
             'entries.*.servings' => ['required', 'integer', 'between:1,50'],
+            'entries.*.side_recipe_ids' => ['sometimes', 'array'],
+            'entries.*.side_recipe_ids.*' => ['integer', 'exists:recipes,id'],
         ]);
 
         $entries = DB::transaction(fn () => array_map(
-            function (array $attributes) use ($portions) {
-                $entry = new MealPlanEntry($attributes);
+            function (array $attributes) use ($portions, $sides) {
+                $entry = new MealPlanEntry(Arr::except($attributes, 'side_recipe_ids'));
                 $portions->compose($entry, null);
                 $entry->save();
                 $this->parts->makeRemembered($entry);
+                Recipe::findMany($attributes['side_recipe_ids'] ?? [])->each(fn (Recipe $side) => $sides->attach($entry, $side));
 
                 return $entry->load(['recipe.tags', 'feedback']);
             },

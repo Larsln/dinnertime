@@ -1,4 +1,17 @@
+import type { RouteLocationRaw } from 'vue-router';
 import type { MealPlanEntry } from '@/api/types';
+
+/**
+ * Where to cook a planned entry: its recipe with the planned portions,
+ * next to everything else that is cooked for the same meal.
+ */
+export function cookingRoute(entry: MealPlanEntry): RouteLocationRaw {
+    return {
+        name: 'recipe',
+        params: { id: entry.recipe.id },
+        query: { servings: entry.portions, meal: entry.parent_id ?? entry.id, date: entry.date },
+    };
+}
 
 /**
  * The sides among planned entries, grouped by the meal they are served

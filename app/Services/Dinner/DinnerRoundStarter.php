@@ -65,7 +65,8 @@ class DinnerRoundStarter
     }
 
     /**
-     * Dinner recipes that were not planned in the past days.
+     * Dinner recipes that were not planned in the past days. Sides are
+     * left out, they are served with a dish.
      *
      * @return Collection<int, Recipe>
      */
@@ -78,6 +79,7 @@ class DinnerRoundStarter
         return Recipe::query()
             ->with(ShoppingForecaster::RECIPE_RELATIONS)
             ->whereHas('tags', fn (Builder $query) => $query->where('key', MealType::Dinner->value))
+            ->whereNull('side_kind')
             ->whereNotIn('id', $recent)
             ->when($maxMinutes, fn (Builder $query, int $minutes) => $query
                 ->whereRaw('coalesce(prep_minutes, 0) + coalesce(cook_minutes, 0) between 1 and ?', [$minutes]))

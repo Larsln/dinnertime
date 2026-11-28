@@ -14,6 +14,7 @@ import {
     mergeSuggestion,
     pinsForReroll,
     pinsForRerollAll,
+    sideIdsOf,
     type PreviewRow,
     type SuggestBody,
 } from '@/lib/planWizard';
@@ -104,6 +105,7 @@ const save = useMutation({
                 meal: row.meal,
                 recipe_id: row.recipe.id,
                 servings: servings.value ?? defaultServings.value,
+                side_recipe_ids: sideIdsOf(row),
             })),
         ),
     onSuccess: (entries) => {

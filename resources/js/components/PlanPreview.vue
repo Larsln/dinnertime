@@ -6,11 +6,12 @@ import { fromIsoDate } from '@/lib/dates';
 import type { PreviewRow } from '@/lib/planWizard';
 import PlanReasons from '@/components/PlanReasons.vue';
 import AppButton from '@/components/ui/AppButton.vue';
+import ToggleChip from '@/components/ui/ToggleChip.vue';
 
 /**
  * Third step of planning a week: the suggested recipes, each with why it
- * goes with the others, and each of which can be locked or replaced
- * before the plan is saved.
+ * goes with the others and the side proposed with it, which can be
+ * declined. Each can be locked or replaced before the plan is saved.
  */
 const rows = defineModel<PreviewRow[]>({ required: true });
 
@@ -70,6 +71,9 @@ function minutesOf(row: PreviewRow): number {
                             · {{ t('recipes.minutes', { count: minutesOf(row) }) }}</template
                         >
                     </p>
+                    <ToggleChip v-if="row.side" v-model="row.servesSide" class="mt-1">
+                        {{ t('upNext.with', { sides: row.side.title }) }}
+                    </ToggleChip>
                     <PlanReasons class="mt-1" :reasons="row.reasons" />
                 </div>
                 <Toggle

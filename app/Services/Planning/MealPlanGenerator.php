@@ -6,6 +6,7 @@ use App\Enums\MealType;
 use App\Models\MealPlanEntry;
 use App\Models\PantryItem;
 use App\Models\Recipe;
+use App\Services\Sides\SideSuggester;
 use Illuminate\Support\Collection;
 use Random\Randomizer;
 
@@ -31,12 +32,14 @@ class MealPlanGenerator
         private readonly Randomizer $randomizer,
         private readonly PlanHistory $history,
         private readonly PlanExplainer $explainer,
+        private readonly SideSuggester $sides,
     ) {}
 
     /**
      * Suggest a recipe for every requested slot that has no entry yet.
      * Entries of the period and recipes the user locked are kept and taken
-     * into account. Slots without any matching recipe are left out.
+     * into account. Slots without any matching recipe are left out. A dish
+     * that is served with sides comes with one of them.
      */
     public function suggest(PlanRequest $request): PlanSuggestion
     {
@@ -66,7 +69,7 @@ class MealPlanGenerator
         ];
 
         return new PlanSuggestion(
-            $this->inPlanOrder($this->explained($assignments, $existingMeals, $request)),
+            $this->sides->propose($this->inPlanOrder($this->explained($assignments, $existingMeals, $request)), $request->user),
             collect($candidates)->flatten()->unique('id')->count(),
         );
     }

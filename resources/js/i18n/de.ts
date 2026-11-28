@@ -224,6 +224,7 @@ export default {
         },
         createList: 'Einkaufsliste',
     },
+    cooking: { title: 'Dieses Essen', side: 'Beilage', homemade: 'selbst gemacht' },
     upNext: { tomorrow: 'Morgen', with: 'mit {sides}' },
     dinner: {
         shortcut: 'Lieber was anderes? Gemeinsam aussuchen',

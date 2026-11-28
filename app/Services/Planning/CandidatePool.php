@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Finds the recipes that may be suggested for each slot of a request.
+ * A recipe that is a side is served with a dish, never suggested alone.
  */
 class CandidatePool
 {
@@ -51,6 +52,7 @@ class CandidatePool
         return Recipe::query()
             ->withMarksOf($request->user)
             ->with([...ShoppingForecaster::RECIPE_RELATIONS, 'tags'])
+            ->whereNull('side_kind')
             ->whereHas('tags', fn (Builder $query) => $query->where('type', TagType::Meal)->where('key', $meal))
             ->when($request->tagIds !== [], fn (Builder $query) => $query
                 ->whereHas('tags', fn (Builder $query) => $query->whereIn('tags.id', $request->tagIds)))

@@ -22,6 +22,7 @@ class SlotAssignmentResource extends JsonResource
             'date' => $this->slot->date->toDateString(),
             'meal' => $this->slot->meal,
             'recipe' => new RecipeSummaryResource($this->recipe),
+            'side' => $this->side === null ? null : new RecipeSummaryResource($this->side),
             'kept' => $this->kept,
             'reasons' => $this->reasons,
         ];

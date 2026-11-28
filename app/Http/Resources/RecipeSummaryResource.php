@@ -28,6 +28,7 @@ class RecipeSummaryResource extends JsonResource
             'side_kind' => $this->side_kind,
             'side_kind_name' => $this->side_kind?->label(),
             'side_options' => $this->side_options ?? [],
+            'yields_product_id' => $this->yields_product_id,
             'servings' => $this->servings,
             'yield_text' => $this->yield_text,
             'prep_minutes' => $this->prep_minutes,

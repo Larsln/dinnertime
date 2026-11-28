@@ -17,14 +17,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * members among them with the share of a standard portion each gets, and
  * `guests` the others, who get a standard portion. `portions` is what is
  * cooked and shopped for, the servings while it is not set. An entry with
- * a `parent_id` is a side served with that meal.
+ * a `parent_id` hangs on that meal: it is a side served with it, or with
+ * `makes_product_id` a part that makes one of its ingredients at home.
  *
  * @property CarbonImmutable $date
  * @property MealType $meal
  * @property ?list<array{user_id: int, factor: float}> $eaters
  * @property ?float $portions
  */
-#[Fillable(['date', 'meal', 'recipe_id', 'servings', 'cooked_at', 'eaters', 'guests', 'portions', 'parent_id'])]
+#[Fillable(['date', 'meal', 'recipe_id', 'servings', 'cooked_at', 'eaters', 'guests', 'portions', 'parent_id', 'makes_product_id'])]
 class MealPlanEntry extends Model
 {
     use BroadcastsChanges;
@@ -67,7 +68,27 @@ class MealPlanEntry extends Model
      */
     public function sides(): HasMany
     {
-        return $this->hasMany(self::class, 'parent_id');
+        return $this->hasMany(self::class, 'parent_id')->whereNull('makes_product_id');
+    }
+
+    /**
+     * Ingredients of the meal that are made at home.
+     *
+     * @return HasMany<MealPlanEntry, $this>
+     */
+    public function parts(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id')->whereNotNull('makes_product_id');
+    }
+
+    /**
+     * Meal the side or part hangs on.
+     *
+     * @return BelongsTo<MealPlanEntry, $this>
+     */
+    public function servedWith(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
     }
 
     /**

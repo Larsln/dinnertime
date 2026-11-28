@@ -8,6 +8,7 @@ import { useHouseholdSettings } from '@/composables/useHouseholdSettings';
 import { useToasts } from '@/composables/useToasts';
 import { MEAL_TYPES } from '@/lib/meals';
 import PlanEatersField from '@/components/PlanEatersField.vue';
+import PlanPartsField from '@/components/PlanPartsField.vue';
 import PlanSidesField from '@/components/PlanSidesField.vue';
 import RecipePicker from '@/components/RecipePicker.vue';
 import AppButton from '@/components/ui/AppButton.vue';
@@ -18,7 +19,8 @@ import SelectField from '@/components/ui/SelectField.vue';
 /**
  * Schedules a recipe for a meal, or changes a planned one: another
  * recipe, another day or meal, other people who eat, other sides. A
- * dish that names the kinds of side it is served with offers them.
+ * dish that names the kinds of side it is served with offers them,
+ * and one with ingredients that can be made at home offers that.
  * Recipe and day can be preset by the place the dialog is opened from.
  */
 const open = defineModel<boolean>('open', { required: true });
@@ -29,8 +31,9 @@ const props = withDefaults(
         recipe?: RecipeSummary | null;
         entry?: MealPlanEntry | null;
         sides?: MealPlanEntry[];
+        parts?: MealPlanEntry[];
     }>(),
-    { recipe: null, entry: null, sides: () => [] },
+    { recipe: null, entry: null, sides: () => [], parts: () => [] },
 );
 
 const { t } = useI18n();
@@ -44,6 +47,8 @@ const meal = ref<MealType | null>('dinner');
 const eaterIds = ref<number[]>([]);
 const guests = ref<number | null>(0);
 const sideIds = ref<number[]>([]);
+const partIds = ref<number[] | null>(null);
+const keepsDish = ref(false);
 
 const headCount = computed(() => eaterIds.value.length + (guests.value ?? 0));
 
@@ -55,6 +60,8 @@ watch(open, (isOpen) => {
         selectedDate.value = props.entry?.date ?? props.date;
         meal.value = props.entry?.meal ?? 'dinner';
         sideIds.value = props.sides.map((side) => side.recipe.id);
+        partIds.value = null;
+        keepsDish.value = props.entry !== null;
         eaterIds.value = props.entry
             ? (props.entry.eaters ?? []).map((eater) => eater.user_id)
             : members.value.map((member) => member.id);
@@ -80,6 +87,16 @@ function saveSides(mealId: number): Promise<unknown> {
     ]);
 }
 
+/**
+ * Another dish starts without sides and with what the household usually
+ * makes at home for it.
+ */
+function onDishChanged(): void {
+    sideIds.value = [];
+    partIds.value = null;
+    keepsDish.value = false;
+}
+
 const save = useMutation({
     mutationFn: async () => {
         const values = {
@@ -88,6 +105,7 @@ const save = useMutation({
             recipe_id: selectedRecipe.value?.id ?? 0,
             eater_ids: eaterIds.value,
             guests: guests.value ?? 0,
+            ...(partIds.value === null ? {} : { homemade_recipe_ids: partIds.value }),
         };
 
         const saved = await (props.entry
@@ -116,7 +134,7 @@ const save = useMutation({
             v-if="!recipe"
             v-model="selectedRecipe"
             :label="t('plan.recipe')"
-            @update:model-value="sideIds = []"
+            @update:model-value="onDishChanged"
         />
         <DateField v-model="selectedDate" :label="t('plan.date')" />
         <SelectField v-model="meal" :options="mealOptions" :label="t('plan.meal')" />
@@ -125,6 +143,13 @@ const save = useMutation({
             v-if="selectedRecipe && selectedRecipe.side_options.length > 0"
             v-model="sideIds"
             :recipe="selectedRecipe"
+        />
+        <PlanPartsField
+            v-if="selectedRecipe"
+            :key="selectedRecipe.id"
+            v-model="partIds"
+            :recipe="selectedRecipe"
+            :current="keepsDish ? parts.map((part) => part.recipe.id) : null"
         />
         <template #actions>
             <AppButton

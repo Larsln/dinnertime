@@ -137,7 +137,7 @@ class SyncFeed
                 ProductResource::class,
             ],
             'recipes' => [
-                Recipe::query()->withMarksOf($user)->with(['ingredients.product', 'ingredients.unit', 'steps', 'tags', 'tools']),
+                Recipe::query()->withMarksOf($user)->with(['ingredients.product', 'ingredients.unit', 'steps', 'tags', 'tools', 'yieldsProduct']),
                 RecipeResource::class,
             ],
             'meal_plan_entries' => [MealPlanEntry::query()->with(['recipe.tags', 'feedback']), MealPlanEntryResource::class],

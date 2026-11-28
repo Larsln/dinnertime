@@ -1,5 +1,13 @@
 import { api, data } from './client';
-import type { CourseKey, Paginated, Recipe, RecipeImport, RecipeInput, RecipeSummary } from './types';
+import type {
+    CourseKey,
+    HomemadeOption,
+    Paginated,
+    Recipe,
+    RecipeImport,
+    RecipeInput,
+    RecipeSummary,
+} from './types';
 
 export const recipesApi = {
     list: (filters: {
@@ -10,6 +18,7 @@ export const recipesApi = {
         page?: number;
     }) => api.get<Paginated<RecipeSummary>>('/recipes', filters),
     get: (id: number) => data(api.get<{ data: Recipe }>(`/recipes/${id}`)),
+    homemade: (id: number) => data(api.get<{ data: HomemadeOption[] }>(`/recipes/${id}/homemade`)),
     sides: (id: number) => data(api.get<{ data: RecipeSummary[] }>(`/recipes/${id}/sides`)),
     create: (input: RecipeInput) => data(api.post<{ data: Recipe }>('/recipes', input)),
     update: (id: number, input: Partial<RecipeInput>) =>

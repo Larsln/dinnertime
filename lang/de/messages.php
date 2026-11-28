@@ -16,4 +16,6 @@ return [
 
     'side_not_accepted' => 'Zu diesem Gericht passt diese Beilage nicht.',
 
+    'part_not_used' => 'Dieses Rezept ergibt nichts, was das Gericht braucht.',
+
 ];

@@ -16,4 +16,6 @@ return [
 
     'side_not_accepted' => 'This side is not served with this dish.',
 
+    'part_not_used' => 'This recipe yields nothing the dish needs.',
+
 ];

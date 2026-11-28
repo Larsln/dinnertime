@@ -18,7 +18,7 @@ import { useToasts } from '@/composables/useToasts';
 import { addDays, fromIsoDate, isoWeek, startOfWeek, toIsoDate, weekDays } from '@/lib/dates';
 import { formatDay, formatLongDay } from '@/lib/format';
 import { MEAL_TYPES } from '@/lib/meals';
-import { mealsOf, sidesByMeal } from '@/lib/planSides';
+import { mealsOf, partsByMeal, sidesByMeal } from '@/lib/planSides';
 import { slotKey } from '@/lib/planSlots';
 import PlanEntryCard from '@/components/PlanEntryCard.vue';
 import PlanEntryDialog from '@/components/PlanEntryDialog.vue';
@@ -75,6 +75,7 @@ const entriesByDay = computed(() => {
 });
 
 const sides = computed(() => sidesByMeal(entries.data.value ?? []));
+const parts = computed(() => partsByMeal(entries.data.value ?? []));
 
 const addingFor = ref(today);
 const isAdding = ref(false);
@@ -222,6 +223,7 @@ const createList = useMutation({
                     :key="entry.id"
                     :entry="entry"
                     :sides="sides.get(entry.id)"
+                    :parts="parts.get(entry.id)"
                     :reasons="reasonsByEntry.get(entry.id)"
                     @cooked="(cooked) => setCooked.mutate({ id: entry.id, cooked })"
                     @edit="startEditing(entry)"
@@ -245,6 +247,7 @@ const createList = useMutation({
         :date="editing?.date ?? today"
         :entry="editing"
         :sides="editing ? sides.get(editing.id) : undefined"
+        :parts="editing ? parts.get(editing.id) : undefined"
     />
 
     <PlanWizard

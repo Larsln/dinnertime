@@ -141,6 +141,7 @@ export interface RecipeSummary {
     side_kind: SideKindKey | null;
     side_kind_name: string | null;
     side_options: SideKindKey[];
+    yields_product_id: number | null;
     servings: number | null;
     yield_text: string | null;
     prep_minutes: number | null;
@@ -177,6 +178,9 @@ export interface Recipe extends RecipeSummary {
     source_platform: string | null;
     video_url: string | null;
     meal_tags_locked: boolean;
+    yields_product: Product | null;
+    yields_quantity: number | null;
+    yields_unit_id: number | null;
     ingredients: Ingredient[];
     steps: Step[];
     tools: Tool[];
@@ -198,6 +202,9 @@ export interface RecipeInput {
     course: CourseKey | null;
     side_kind: SideKindKey | null;
     side_options: SideKindKey[];
+    yields_product_id: number | null;
+    yields_quantity: number | null;
+    yields_unit_id: number | null;
     servings: number | null;
     yield_text: string | null;
     prep_minutes: number | null;
@@ -232,6 +239,7 @@ export type PortionVerdict = 'too_small' | 'right' | 'too_big';
 export interface MealPlanEntry {
     id: number;
     parent_id: number | null;
+    makes_product_id: number | null;
     date: string;
     meal: MealType;
     servings: number;
@@ -241,6 +249,16 @@ export interface MealPlanEntry {
     portion_feedback: { user_id: number; verdict: PortionVerdict }[];
     cooked_at: string | null;
     recipe: RecipeSummary;
+}
+
+/**
+ * An ingredient of a dish that can be made at home, with the recipes that
+ * yield it and the one the household makes it with.
+ */
+export interface HomemadeOption {
+    product: { id: number; name: string };
+    chosen_recipe_id: number | null;
+    recipes: RecipeSummary[];
 }
 
 /**

@@ -10,6 +10,7 @@ use App\Http\Requests\SuggestMealPlanRequest;
 use App\Http\Resources\MealPlanEntryResource;
 use App\Http\Resources\SlotAssignmentResource;
 use App\Models\MealPlanEntry;
+use App\Services\Homemade\HomemadeParts;
 use App\Services\HouseholdSettings;
 use App\Services\Planning\MealPlanGenerator;
 use App\Services\Planning\ShoppingListRefresher;
@@ -24,7 +25,7 @@ use Illuminate\Validation\Rule;
 
 class MealPlanController extends Controller
 {
-    private const array NOT_FILLED = ['cooked', 'eater_ids', 'guests'];
+    private const array NOT_FILLED = ['cooked', 'eater_ids', 'guests', 'homemade_recipe_ids'];
 
     /**
      * List the entries of a period.
@@ -41,8 +42,11 @@ class MealPlanController extends Controller
         return MealPlanEntryResource::collection($entries);
     }
 
+    public function __construct(private readonly HomemadeParts $parts) {}
+
     /**
-     * Schedule a recipe. Shopping lists covering the day follow.
+     * Schedule a recipe. What the household makes at home for it is
+     * planned with it. Shopping lists covering the day follow.
      */
     public function store(MealPlanEntryRequest $request, HouseholdSettings $settings, ShoppingListRefresher $lists, PortionPlanner $portions): MealPlanEntryResource
     {
@@ -52,7 +56,11 @@ class MealPlanController extends Controller
         ]);
 
         $portions->compose($entry, $request->eaterIds(), $request->integer('guests'));
-        $entry->save();
+
+        DB::transaction(function () use ($entry, $request) {
+            $entry->save();
+            $this->makeParts($entry, $request->homemadeRecipeIds(), true);
+        });
 
         $lists->afterChangesOn([$entry->date]);
 
@@ -60,8 +68,9 @@ class MealPlanController extends Controller
     }
 
     /**
-     * Change, move or swap an entry or mark it as cooked. Its sides
-     * follow, and a side that is moved becomes a meal of its own.
+     * Change, move or swap an entry or mark it as cooked. Its sides and
+     * parts follow, and one of them that is moved becomes a meal of its
+     * own.
      * Shopping lists covering the old or the new day follow.
      */
     public function update(MealPlanEntryRequest $request, MealPlanEntry $entry, ShoppingListRefresher $lists, PortionPlanner $portions, MealSides $sides): MealPlanEntryResource
@@ -82,12 +91,18 @@ class MealPlanController extends Controller
         }
 
         if ($entry->isDirty(['date', 'meal'])) {
-            $entry->parent_id = null;
+            $entry->fill(['parent_id' => null, 'makes_product_id' => null]);
         }
 
-        $changesShopping = $entry->isDirty(['date', 'recipe_id', 'servings', 'portions', 'eaters', 'guests']);
+        $changesShopping = $request->has('homemade_recipe_ids') || $entry->isDirty(['date', 'recipe_id', 'servings', 'portions', 'eaters', 'guests']);
+        $changesDish = $entry->parent_id === null && $entry->isDirty('recipe_id');
         $sides->follow($entry);
-        $entry->save();
+        $this->parts->follow($entry);
+
+        DB::transaction(function () use ($entry, $request, $changesDish) {
+            $entry->save();
+            $this->makeParts($entry, $request->homemadeRecipeIds(), $changesDish);
+        });
 
         if ($changesShopping) {
             $lists->afterChangesOn([$previousDate, $entry->date]);
@@ -97,11 +112,32 @@ class MealPlanController extends Controller
     }
 
     /**
-     * Remove an entry. Shopping lists covering the day follow.
+     * Make at home what the request names for a meal, or what the
+     * household usually makes when the request leaves it open and the
+     * dish is new to the meal.
+     *
+     * @param  list<int>|null  $recipeIds
+     */
+    private function makeParts(MealPlanEntry $entry, ?array $recipeIds, bool $isNewDish): void
+    {
+        if ($entry->parent_id !== null) {
+            return;
+        }
+
+        if ($recipeIds !== null) {
+            $this->parts->choose($entry, $recipeIds);
+        } elseif ($isNewDish) {
+            $this->parts->makeRemembered($entry);
+        }
+    }
+
+    /**
+     * Remove an entry. Removing a part buys its product again, from now
+     * on. Shopping lists covering the day follow.
      */
     public function destroy(MealPlanEntry $entry, ShoppingListRefresher $lists): Response
     {
-        $entry->delete();
+        $entry->makes_product_id === null ? $entry->delete() : $this->parts->buy($entry);
         $lists->afterChangesOn([$entry->date]);
 
         return response()->noContent();
@@ -139,6 +175,7 @@ class MealPlanController extends Controller
                 $entry = new MealPlanEntry($attributes);
                 $portions->compose($entry, null);
                 $entry->save();
+                $this->parts->makeRemembered($entry);
 
                 return $entry->load(['recipe.tags', 'feedback']);
             },

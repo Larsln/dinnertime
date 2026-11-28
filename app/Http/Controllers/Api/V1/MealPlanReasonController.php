@@ -27,7 +27,7 @@ class MealPlanReasonController extends Controller
             ->orderBy('id')
             ->get();
 
-        $reasons = $explainer->explain($entries->map(PlannedMeal::fromEntry(...))->all(), $request->from(), $request->user());
+        $reasons = $explainer->explain(PlannedMeal::fromEntries($entries), $request->from(), $request->user());
 
         return response()->json([
             'data' => $entries->values()->map(fn (MealPlanEntry $entry, int $index) => [

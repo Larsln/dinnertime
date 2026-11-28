@@ -46,12 +46,10 @@ class ShoppingForecaster
      */
     public function forecastPeriod(CarbonImmutable $from, CarbonImmutable $to, array $bought = []): ShoppingForecast
     {
-        $meals = MealPlanEntry::query()
+        $meals = PlannedMeal::fromEntries(MealPlanEntry::query()
             ->with(array_map(fn (string $relation) => "recipe.{$relation}", self::RECIPE_RELATIONS))
             ->whereBetween('date', [$from, $to])
-            ->get()
-            ->map(PlannedMeal::fromEntry(...))
-            ->all();
+            ->get());
 
         $purchases = collect($bought)->map(fn (float $amount, int $productId) => new PantryItem(['product_id' => $productId, 'amount' => $amount]));
 
@@ -80,6 +78,10 @@ class ShoppingForecaster
 
             foreach ($this->linesOf($meal->recipe) as $line) {
                 ['product' => $product, 'amount' => $amount] = $line;
+
+                if ($product !== null && array_intersect([$product->id, $product->buy_as_id], $meal->homemade) !== []) {
+                    continue;
+                }
 
                 if ($product === null) {
                     $unresolved[$line['text']] = true;

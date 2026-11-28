@@ -25,6 +25,7 @@ class MealPlanEntryResource extends JsonResource
         return [
             'id' => $this->id,
             'parent_id' => $this->parent_id,
+            'makes_product_id' => $this->makes_product_id,
             'date' => $this->date->toDateString(),
             'meal' => $this->meal,
             'servings' => $this->servings,

@@ -27,15 +27,24 @@ interface Eaters {
     guests: number;
 }
 
+/**
+ * Recipes that make ingredients of a meal at home. Left out, the
+ * household's usual choice applies.
+ */
+interface Homemade {
+    homemade_recipe_ids?: number[];
+}
+
 export const mealPlanApi = {
     list: (period: Period) => data(api.get<{ data: MealPlanEntry[] }>('/meal-plan', { ...period })),
-    create: (entry: { date: string; meal: MealType; recipe_id: number } & (Servings | Eaters)) =>
+    create: (entry: { date: string; meal: MealType; recipe_id: number } & (Servings | Eaters) & Homemade) =>
         data(api.post<{ data: MealPlanEntry }>('/meal-plan', entry)),
     update: (
         id: number,
         changes: { date?: string; meal?: MealType; recipe_id?: number; cooked?: boolean } & Partial<
             Servings & Eaters
-        >,
+        > &
+            Homemade,
     ) => data(api.patch<{ data: MealPlanEntry }>(`/meal-plan/${id}`, changes)),
     addSide: (id: number, recipeId: number) =>
         data(api.post<{ data: MealPlanEntry }>(`/meal-plan/${id}/sides`, { recipe_id: recipeId })),

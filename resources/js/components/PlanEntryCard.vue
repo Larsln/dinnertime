@@ -14,13 +14,18 @@ import CheckboxField from '@/components/ui/CheckboxField.vue';
 
 /**
  * One planned meal: cover of the recipe, meal, title and portions, the
- * sides served with it, why it goes with the rest of the plan, how the
+ * sides served with it and the ingredients made at home for it, why it goes with the rest of the plan, how the
  * portion was once it was eaten, the switch for "cooked" and a menu to
  * change, move or remove it.
  */
 const props = withDefaults(
-    defineProps<{ entry: MealPlanEntry; sides?: MealPlanEntry[]; reasons?: PlanReason[] }>(),
-    { sides: () => [], reasons: () => [] },
+    defineProps<{
+        entry: MealPlanEntry;
+        sides?: MealPlanEntry[];
+        parts?: MealPlanEntry[];
+        reasons?: PlanReason[];
+    }>(),
+    { sides: () => [], parts: () => [], reasons: () => [] },
 );
 
 const emit = defineEmits<{
@@ -86,12 +91,19 @@ const actions = computed(() => [
                 }}
             </p>
             <PortionVerdictField v-if="isEaten" class="mt-2" :entry="entry" />
-            <ul v-if="sides.length > 0" class="mt-2 space-y-1">
+            <ul v-if="sides.length + parts.length > 0" class="mt-2 space-y-1">
                 <PlanSideRow
                     v-for="side in sides"
                     :key="side.id"
                     :side="side"
                     @remove="$emit('removeSide', side.id)"
+                />
+                <PlanSideRow
+                    v-for="made in parts"
+                    :key="made.id"
+                    :side="made"
+                    part
+                    @remove="$emit('removeSide', made.id)"
                 />
             </ul>
             <PlanReasons v-if="!isCooked" class="mt-2" :reasons="reasons" />

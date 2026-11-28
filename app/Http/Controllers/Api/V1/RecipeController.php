@@ -23,7 +23,7 @@ use Illuminate\Validation\Rule;
 
 class RecipeController extends Controller
 {
-    private const array DETAIL_RELATIONS = ['ingredients.product', 'ingredients.unit', 'steps', 'tags', 'tools'];
+    private const array DETAIL_RELATIONS = ['ingredients.product', 'ingredients.unit', 'steps', 'tags', 'tools', 'yieldsProduct'];
 
     /**
      * List recipes, optionally filtered by title, tags, courses and

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CourseController;
 use App\Http\Controllers\Api\V1\DinnerRoundController;
+use App\Http\Controllers\Api\V1\HomemadePartController;
 use App\Http\Controllers\Api\V1\HouseholdSettingsController;
 use App\Http\Controllers\Api\V1\ImportController;
 use App\Http\Controllers\Api\V1\ImportSettingsController;
@@ -43,6 +44,7 @@ Route::prefix('v1')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::get('auth/user', [AuthController::class, 'user']);
 
+        Route::get('recipes/{recipe}/homemade', [HomemadePartController::class, 'index']);
         Route::get('recipes/{recipe}/sides', [MealSideController::class, 'index']);
         Route::post('recipes/{recipe}/cover', [RecipeController::class, 'cover']);
         Route::put('recipes/{recipe}/rating', [RecipeMarkController::class, 'rate'])->withoutMiddleware(HonorActionTime::class);
@@ -92,6 +94,7 @@ Route::prefix('v1')->group(function () {
         Route::get('units', UnitController::class);
 
         Route::put('meal-plan/{entry}/portion-feedback', [PortionFeedbackController::class, 'update'])->withoutMiddleware(HonorActionTime::class);
+        Route::post('meal-plan/{entry}/homemade', [HomemadePartController::class, 'store']);
         Route::post('meal-plan/{entry}/sides', [MealSideController::class, 'store']);
         Route::post('meal-plan/suggest', [MealPlanController::class, 'suggest']);
         Route::post('meal-plan/batch', [MealPlanController::class, 'storeBatch']);

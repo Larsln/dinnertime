@@ -77,6 +77,7 @@ setting `MERCURE_JWT_KEY`.
 |---|---|---|---|
 | GET | `/recipes` | `search`, `tags[]`, `courses[]`, `favorite`, `page` | Page of RecipeSummary. A recipe has to be of one of the `courses`, suit one of the meal tags in `tags[]` and carry all other tags in `tags[]`. `tag` and `course` take a single value and remain for older clients |
 | GET | `/recipes/{id}` | | Recipe |
+| GET | `/recipes/{id}/homemade` | | List of `{product: {id, name}, chosen_recipe_id, recipes: [RecipeSummary]}`: the ingredients of the dish that can be made at home, each with the recipes that yield it |
 | GET | `/recipes/{id}/sides` | | List of RecipeSummary: the recipes whose `side_kind` is one of the `side_options` of the dish, those served with it most recently first |
 | POST | `/recipes` | RecipeInput | Recipe, `201` |
 | PATCH | `/recipes/{id}` | RecipeInput, all fields optional | Recipe |
@@ -86,7 +87,7 @@ setting `MERCURE_JWT_KEY`.
 | DELETE | `/recipes/{id}` | | `204` |
 
 - **RecipeSummary:** `{id, title, slug, description, course, course_name,
-  side_kind, side_kind_name, side_options,
+  side_kind, side_kind_name, side_options, yields_product_id,
   servings, yield_text, prep_minutes, cook_minutes, cover_url, cover_thumb_url, tags: [Tag],
   rating, is_favorite, average_rating, rating_count}`. `rating` (0 bad to 10
   good) and `is_favorite` belong to the signed-in user, `average_rating` is
@@ -105,7 +106,8 @@ setting `MERCURE_JWT_KEY`.
   free-text `section` form a group, for example "Base", "Filling" and
   "Decoration" of a cake.
 - **RecipeInput:** `title`, `description`, `course`, `side_kind`,
-  `side_options: [key]`, `servings`, `yield_text`,
+  `side_options: [key]`, `yields_product_id`, `yields_quantity`,
+  `yields_unit_id`, `servings`, `yield_text`,
   `prep_minutes`, `cook_minutes`, `source_url`, `tag_ids: [int]`,
   `tool_ids: [int]`, `ingredients: [{section, product_id, quantity, unit_id,
   note, is_estimated, raw_text}]`, `steps: [{section, text}]`. Lists that are
@@ -346,9 +348,10 @@ or `import`.
 | Method | Path | Body or query | Answer |
 |---|---|---|---|
 | GET | `/meal-plan` | `?from=&to=` | List of Entry |
-| POST | `/meal-plan` | `date`, `meal`, `recipe_id`, and either `servings` (optional, default from the household settings) or `eater_ids: [user id]` with `guests` | Entry, `201` |
+| POST | `/meal-plan` | `date`, `meal`, `recipe_id`, either `servings` (optional, default from the household settings) or `eater_ids: [user id]` with `guests`, and optionally `homemade_recipe_ids: [recipe id]` | Entry, `201` |
 | PATCH | `/meal-plan/{id}` | any of the above, `cooked: bool` | Entry; moves, swaps or resizes it |
 | DELETE | `/meal-plan/{id}` | | `204` |
+| POST | `/meal-plan/{id}/homemade` | `recipe_id` | The part as an Entry, `201`; `422` when the recipe yields nothing the dish uses |
 | POST | `/meal-plan/{id}/sides` | `recipe_id` | The side as an Entry, `201`; `422` when the dish is not served with sides of that kind or the entry is a side itself |
 | PUT | `/meal-plan/{id}/portion-feedback` | `verdict`: `too_small`, `right`, `too_big` or `null` | Entry |
 | POST | `/meal-plan/shift` | `from`, `days` (−14 to 14, not 0) | The Entries that moved: all not cooked from that day on |
@@ -356,7 +359,7 @@ or `import`.
 | POST | `/meal-plan/suggest` | PlanRequest | List of Suggestion plus `meta.candidate_count`; nothing is saved |
 | POST | `/meal-plan/batch` | `entries: [{date, meal, recipe_id, servings}]` | The Entries that were added, `201` |
 
-**Entry:** `{id, parent_id, date, meal, servings, portions, guests,
+**Entry:** `{id, parent_id, makes_product_id, date, meal, servings, portions, guests,
 eaters: [{user_id, name, factor}]|null, portion_feedback: [{user_id,
 verdict}], cooked_at, recipe: RecipeSummary}`
 
@@ -368,6 +371,22 @@ follow when their meal is moved, resized, marked as cooked or removed, and
 those a new dish is not served with are dropped when the recipe of the meal
 changes. A side that is moved to another day or meal becomes a meal of its
 own. Clients that do not know sides show them as further meals of the day.
+
+A recipe can yield a product other dishes use as an ingredient:
+`yields_product_id` with the `yields_quantity` it makes as written, in the
+unit `yields_unit_id` or in pieces. The full Recipe also carries
+`yields_product`, `yields_quantity` and `yields_unit_id`. A planned meal that
+needs such a product can make it at home: the part is an Entry whose
+`parent_id` names the meal and whose `makes_product_id` names the product. Its
+`portions` are what yields the amount the meal needs, it names no eaters, and
+the shopping list buys its ingredients in place of the product. Parts follow
+their meal like sides do. The choice is remembered per product: later meals
+that need it get the part when they are planned, until a part is removed with
+`DELETE /meal-plan/{id}`, which buys the product again from then on. A
+request that plans or changes a meal can name `homemade_recipe_ids` instead:
+the meal then makes exactly those, and the choice is remembered the same way.
+`GET /recipes/{id}/homemade` tells the remembered recipe of every product as
+`chosen_recipe_id`.
 
 `servings` counts the people who eat, `portions` is what is cooked and
 shopped for: clients scale the recipe by it. `eaters` names the household

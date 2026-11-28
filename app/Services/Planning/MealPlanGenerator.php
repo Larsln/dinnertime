@@ -55,7 +55,7 @@ class MealPlanGenerator
             fn (PlanSlot $slot) => ! isset($kept[$slot->key()]) && ($candidates[$slot->key()] ?? []) !== [],
         ));
 
-        $existingMeals = $existing->map(PlannedMeal::fromEntry(...))->values()->all();
+        $existingMeals = PlannedMeal::fromEntries($existing);
         $keptMeals = array_values(array_map(fn (SlotAssignment $assignment) => $this->meal($assignment->slot, $assignment->recipe, $request), $kept));
 
         $recipes = $this->search($open, $candidates, [...$existingMeals, ...$keptMeals], $request);

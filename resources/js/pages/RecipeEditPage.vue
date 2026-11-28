@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { ImageUp, X } from 'lucide-vue-next';
 import { recipesApi } from '@/api/recipes';
-import type { CourseKey, Recipe, RecipeInput, SideKindKey, TagType, Tool } from '@/api/types';
+import type { CourseKey, Product, Recipe, RecipeInput, SideKindKey, TagType, Tool } from '@/api/types';
 import { useReferenceData } from '@/composables/useReferenceData';
 import { useToasts } from '@/composables/useToasts';
 import {
@@ -19,6 +19,7 @@ import {
     type IngredientRow,
     type StepRow,
 } from '@/lib/recipeGroups';
+import RecipeYieldField from '@/components/RecipeYieldField.vue';
 import RecipeSidesField from '@/components/RecipeSidesField.vue';
 import RecipeIngredientsEditor from '@/components/RecipeIngredientsEditor.vue';
 import RecipeStepsEditor from '@/components/RecipeStepsEditor.vue';
@@ -52,6 +53,9 @@ const form = reactive({
     course: null as CourseKey | null,
     sideKind: null as SideKindKey | null,
     sideOptions: [] as SideKindKey[],
+    yieldsProduct: null as Product | null,
+    yieldsQuantity: null as number | null,
+    yieldsUnitId: null as number | null,
     servings: null as number | null,
     yieldText: '',
     prepMinutes: null as number | null,
@@ -88,6 +92,9 @@ function fill(recipe: Recipe): void {
         course: recipe.course,
         sideKind: recipe.side_kind,
         sideOptions: [...recipe.side_options],
+        yieldsProduct: recipe.yields_product,
+        yieldsQuantity: recipe.yields_quantity,
+        yieldsUnitId: recipe.yields_unit_id,
         servings: recipe.servings,
         yieldText: recipe.yield_text ?? '',
         prepMinutes: recipe.prep_minutes,
@@ -156,6 +163,9 @@ function toInput(): RecipeInput {
         course: form.course,
         side_kind: form.sideKind,
         side_options: form.sideKind === null ? form.sideOptions : [],
+        yields_product_id: form.yieldsProduct?.id ?? null,
+        yields_quantity: form.yieldsProduct ? form.yieldsQuantity : null,
+        yields_unit_id: form.yieldsProduct ? form.yieldsUnitId : null,
         servings: form.servings,
         yield_text: form.yieldText || null,
         prep_minutes: form.prepMinutes,
@@ -293,6 +303,15 @@ function submit(): void {
         <section class="rounded-card border border-line bg-surface p-4">
             <h2 class="mb-3 text-lg font-display font-bold">{{ t('recipes.sides.title') }}</h2>
             <RecipeSidesField v-model:kind="form.sideKind" v-model:options="form.sideOptions" />
+        </section>
+
+        <section class="rounded-card border border-line bg-surface p-4">
+            <h2 class="mb-3 text-lg font-display font-bold">{{ t('recipes.yields.title') }}</h2>
+            <RecipeYieldField
+                v-model:product="form.yieldsProduct"
+                v-model:quantity="form.yieldsQuantity"
+                v-model:unit-id="form.yieldsUnitId"
+            />
         </section>
 
         <section class="rounded-card border border-line bg-surface p-4">

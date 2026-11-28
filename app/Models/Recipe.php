@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -19,11 +20,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Recipe with its ingredient lines, steps, tags and tools.
  *
  * A recipe that is a side dish names its `side_kind`. A dish that is
- * served with sides lists the kinds that suit it in `side_options`.
+ * served with sides lists the kinds that suit it in `side_options`. A
+ * recipe can yield a product other dishes use as an ingredient, in the
+ * quantity it makes as written.
  *
  * @property ?Course $course
  * @property ?SideKind $side_kind
  * @property ?list<string> $side_options
+ * @property ?float $yields_quantity
  * @property ?SourcePlatform $source_platform
  */
 #[Fillable([
@@ -33,6 +37,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'course',
     'side_kind',
     'side_options',
+    'yields_product_id',
+    'yields_quantity',
+    'yields_unit_id',
     'servings',
     'yield_text',
     'prep_minutes',
@@ -67,6 +74,7 @@ class Recipe extends Model
             'course' => Course::class,
             'side_kind' => SideKind::class,
             'side_options' => 'array',
+            'yields_quantity' => 'float',
             'source_platform' => SourcePlatform::class,
             'meal_tags_locked' => 'boolean',
         ];
@@ -107,6 +115,26 @@ class Recipe extends Model
     public function marks(): HasMany
     {
         return $this->hasMany(RecipeMark::class);
+    }
+
+    /**
+     * Product the recipe makes, for dishes that use it as an ingredient.
+     *
+     * @return BelongsTo<Product, $this>
+     */
+    public function yieldsProduct(): BelongsTo
+    {
+        return $this->belongsTo(Product::class, 'yields_product_id');
+    }
+
+    /**
+     * Unit the yield is given in, empty for a product counted in pieces.
+     *
+     * @return BelongsTo<Unit, $this>
+     */
+    public function yieldsUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'yields_unit_id');
     }
 
     /**

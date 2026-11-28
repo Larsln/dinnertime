@@ -9,6 +9,7 @@ use App\Http\Resources\MealPlanEntryResource;
 use App\Models\DinnerRound;
 use App\Models\MealPlanEntry;
 use App\Services\Dinner\DinnerRoundStarter;
+use App\Services\Homemade\HomemadeParts;
 use App\Services\HouseholdSettings;
 use App\Services\Portions\PortionPlanner;
 use Carbon\CarbonImmutable;
@@ -92,11 +93,11 @@ class DinnerRoundController extends Controller
     /**
      * Put the match on today's plan as dinner and close the round.
      */
-    public function plan(DinnerRound $dinnerRound, HouseholdSettings $settings, PortionPlanner $portions): MealPlanEntryResource
+    public function plan(DinnerRound $dinnerRound, HouseholdSettings $settings, PortionPlanner $portions, HomemadeParts $parts): MealPlanEntryResource
     {
         abort_if($dinnerRound->matched_recipe_id === null, 409, __('messages.dinner_round_without_match'));
 
-        $entry = DB::transaction(function () use ($dinnerRound, $settings, $portions) {
+        $entry = DB::transaction(function () use ($dinnerRound, $settings, $portions, $parts) {
             $dinnerRound->update(['closed_at' => now()]);
 
             $entry = new MealPlanEntry([
@@ -107,6 +108,7 @@ class DinnerRoundController extends Controller
             ]);
             $portions->compose($entry, null);
             $entry->save();
+            $parts->makeRemembered($entry);
 
             return $entry;
         });

@@ -12,9 +12,10 @@ import AppButton from '@/components/ui/AppButton.vue';
 /**
  * One side served with a planned meal: its recipe scaled to its own
  * portions, how the portion was once it was eaten, and a button to take
- * it off the meal.
+ * it off the meal. With `part` set it is an ingredient made at home
+ * instead, which nobody rates and whose removal buys it again.
  */
-const props = defineProps<{ side: MealPlanEntry }>();
+const props = defineProps<{ side: MealPlanEntry; part?: boolean }>();
 
 defineEmits<{ remove: [] }>();
 
@@ -25,7 +26,7 @@ const isEaten = computed(() => props.side.cooked_at !== null || daysUntil(props.
 
 <template>
     <li class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-        <span class="text-ink-muted">{{ t('plan.sides.with') }}</span>
+        <span class="text-ink-muted">{{ t(part ? 'plan.parts.homemade' : 'plan.sides.with') }}</span>
         <RouterLink
             :to="{ name: 'recipe', params: { id: side.recipe.id }, query: { servings: side.portions } }"
             class="font-medium text-ink hover:text-accent-deep"
@@ -39,11 +40,11 @@ const isEaten = computed(() => props.side.cooked_at !== null || daysUntil(props.
             size="icon"
             variant="ghost"
             class="size-6!"
-            :aria-label="t('plan.sides.remove', { name: side.recipe.title })"
+            :aria-label="t(part ? 'plan.parts.buy' : 'plan.sides.remove', { name: side.recipe.title })"
             @click="$emit('remove')"
         >
             <X class="size-3.5" />
         </AppButton>
-        <PortionVerdictField v-if="isEaten" class="basis-full" :entry="side" />
+        <PortionVerdictField v-if="isEaten && !part" class="basis-full" :entry="side" />
     </li>
 </template>

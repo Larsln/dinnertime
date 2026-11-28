@@ -9,7 +9,9 @@ use Illuminate\Validation\Rule;
 /**
  * Validates a plan entry. All fields are required when creating an entry
  * and optional when changing one. Who eats is given either as a number of
- * servings or as the members who eat plus a number of guests.
+ * servings or as the members who eat plus a number of guests. The
+ * recipes that make ingredients at home replace the household's usual
+ * choice when they are given.
  */
 class MealPlanEntryRequest extends FormRequest
 {
@@ -30,8 +32,21 @@ class MealPlanEntryRequest extends FormRequest
             'cooked' => ['sometimes', 'boolean'],
             'eater_ids' => ['sometimes', 'array', 'max:50'],
             'eater_ids.*' => ['integer', 'distinct', 'exists:users,id'],
+            'homemade_recipe_ids' => ['sometimes', 'array', 'max:20'],
+            'homemade_recipe_ids.*' => ['integer', 'distinct', 'exists:recipes,id'],
             'guests' => ['sometimes', 'integer', 'between:0,50', Rule::when($this->input('eater_ids') === [], 'min:1')],
         ];
+    }
+
+    /**
+     * Recipes that make ingredients of the meal at home, when the
+     * request names them.
+     *
+     * @return list<int>|null
+     */
+    public function homemadeRecipeIds(): ?array
+    {
+        return $this->has('homemade_recipe_ids') ? array_map(intval(...), $this->validated('homemade_recipe_ids')) : null;
     }
 
     /**

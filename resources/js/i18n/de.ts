@@ -156,6 +156,7 @@ export default {
             option: '{product}: {recipe}',
             hint: 'Die Zutaten des Rezepts kommen statt des Produkts auf die Einkaufsliste. Die Wahl gilt auch für die nächsten Gerichte.',
             homemade: 'selbst gemacht',
+            times: '{count}-fache Menge',
             buy: '{name} nicht selber machen, sondern kaufen',
         },
         servingsLong: '{count} Portionen',

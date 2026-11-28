@@ -19,12 +19,12 @@ class BatchSize
 
     /**
      * Portions of the recipe that yield what the meal needs. A recipe
-     * whose yield cannot be compared with the need is made once as it is
-     * written.
+     * whose yield cannot be compared with the need, or that does not say
+     * how many it serves, is made once as it is written.
      */
     public function portionsFor(MealPlanEntry $meal, Recipe $recipe): float
     {
-        $written = (float) ($recipe->servings ?? $meal->servings);
+        $written = (float) ($recipe->servings ?? 1);
         $needed = $this->needOf($meal, $recipe->yields_product_id);
         $yield = $this->yieldOf($recipe);
 

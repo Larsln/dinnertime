@@ -62,14 +62,28 @@ watch(open, (isOpen) => {
         sideIds.value = props.sides.map((side) => side.recipe.id);
         partIds.value = null;
         keepsDish.value = props.entry !== null;
-        eaterIds.value = props.entry
-            ? (props.entry.eaters ?? []).map((eater) => eater.user_id)
-            : members.value.map((member) => member.id);
-        guests.value = props.entry
-            ? props.entry.eaters === null
-                ? props.entry.servings
-                : props.entry.guests
-            : Math.max(0, defaultServings.value - members.value.length);
+        seat();
+    }
+});
+
+/**
+ * Seat those who eat the planned meal, or for a new one the household
+ * filled up with guests to its usual number of servings.
+ */
+function seat(): void {
+    eaterIds.value = props.entry
+        ? (props.entry.eaters ?? []).map((eater) => eater.user_id)
+        : members.value.map((member) => member.id);
+    guests.value = props.entry
+        ? props.entry.eaters === null
+            ? props.entry.servings
+            : props.entry.guests
+        : Math.max(0, defaultServings.value - members.value.length);
+}
+
+watch([members, defaultServings], () => {
+    if (open.value && !props.entry) {
+        seat();
     }
 });
 

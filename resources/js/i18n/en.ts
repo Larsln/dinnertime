@@ -157,6 +157,7 @@ const messages: typeof de = {
             option: '{product}: {recipe}',
             hint: 'The ingredients of the recipe go on the shopping list in place of the product. The choice also applies to the next meals.',
             homemade: 'homemade',
+            times: '{count} times the recipe',
             buy: 'Buy and do not make {name}',
         },
         servingsLong: '{count} servings',

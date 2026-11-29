@@ -21,6 +21,7 @@ export interface User {
     username: string;
     name: string;
     email: string | null;
+    meal_check_time: string | null;
 }
 
 export interface Session {

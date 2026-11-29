@@ -9,4 +9,6 @@ export const authApi = {
         api.post<Session>('/auth/oidc', { id_token: idToken, device_name: deviceName }),
     logout: () => api.post<void>('/auth/logout'),
     user: () => data(api.get<{ data: User }>('/auth/user')),
+    update: (changes: { meal_check_time: string | null }) =>
+        data(api.patch<{ data: User }>('/auth/user', changes)),
 };

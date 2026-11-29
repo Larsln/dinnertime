@@ -8,12 +8,14 @@ import { useSessionStore } from '@/stores/session';
 import ErrorLogCard from '@/components/ErrorLogCard.vue';
 import HouseholdSettingsCard from '@/components/HouseholdSettingsCard.vue';
 import ImportSettingsCard from '@/components/ImportSettingsCard.vue';
+import MealCheckSettingsCard from '@/components/MealCheckSettingsCard.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import SelectField from '@/components/ui/SelectField.vue';
 
 /**
- * Account, interface language, sign-out, how links are imported and
+ * Account, interface language, sign-out, when the member is asked how
+ * the meal was, how links are imported and
  * the errors this browser ran into.
  */
 const { t } = useI18n();
@@ -52,6 +54,7 @@ async function signOut(): Promise<void> {
         <section class="rounded-card border border-line bg-surface p-4">
             <SelectField v-model="locale" :options="localeOptions" :label="t('settings.language')" />
         </section>
+        <MealCheckSettingsCard />
         <HouseholdSettingsCard />
         <ImportSettingsCard />
         <ErrorLogCard />

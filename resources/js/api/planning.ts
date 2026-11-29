@@ -51,6 +51,7 @@ export const mealPlanApi = {
     setPortionFeedback: (id: number, verdict: PortionVerdict | null) =>
         data(api.put<{ data: MealPlanEntry }>(`/meal-plan/${id}/portion-feedback`, { verdict })),
     remove: (id: number) => api.delete(`/meal-plan/${id}`),
+    skip: (id: number) => api.post<void>(`/meal-plan/${id}/skip`),
     shift: (from: string, days: number) =>
         data(api.post<{ data: MealPlanEntry[] }>('/meal-plan/shift', { from, days })),
     reasons: (period: Period) =>

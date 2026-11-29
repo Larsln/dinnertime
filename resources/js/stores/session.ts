@@ -38,6 +38,10 @@ export const useSessionStore = defineStore('session', () => {
         }
     }
 
+    async function setMealCheckTime(time: string | null): Promise<void> {
+        user.value = await authApi.update({ meal_check_time: time });
+    }
+
     async function login(username: string, password: string): Promise<void> {
         start(await authApi.login(username, password, DEVICE_NAME));
     }
@@ -51,5 +55,17 @@ export const useSessionStore = defineStore('session', () => {
         clear();
     }
 
-    return { token, user, server, isSignedIn, clear, loadServer, loadUser, login, loginWithIdToken, logout };
+    return {
+        token,
+        user,
+        server,
+        isSignedIn,
+        clear,
+        loadServer,
+        loadUser,
+        setMealCheckTime,
+        login,
+        loginWithIdToken,
+        logout,
+    };
 });

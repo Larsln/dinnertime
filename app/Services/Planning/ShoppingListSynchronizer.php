@@ -84,17 +84,24 @@ class ShoppingListSynchronizer
     }
 
     /**
-     * Amounts that checked positions bought, keyed by product id.
+     * Amounts that checked positions bought, keyed by product id, less
+     * what they gave back to the pantry for skipped meals.
      *
      * @param  Collection<int, ShoppingListItem>  $checked
      * @return array<int, float>
      */
-    private function boughtAmounts(Collection $checked): array
+    public function boughtAmounts(Collection $checked): array
     {
         $amounts = [];
 
         foreach ($this->purchases($checked) as [$productId, $amount]) {
             $amounts[$productId] = ($amounts[$productId] ?? 0) + $amount;
+        }
+
+        foreach ($checked as $item) {
+            foreach ($item->stocked_amounts ?? [] as $productId => $amount) {
+                $amounts[$productId] = ($amounts[$productId] ?? 0) - $amount;
+            }
         }
 
         return array_filter($amounts, fn (float $amount) => $amount > 0);

@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?list<array{date: string, recipe_id: int, title: string, amount: float}> $uses
  * @property ?list<array{unit_id: ?int, quantity: float}> $extra_amounts
  * @property ?list<array<string, mixed>> $variants Amounts of the products bought as this one, shaped like the position's own.
+ * @property ?array<int, float> $stocked_amounts Amounts given back to the pantry for skipped meals, keyed by product id.
  * @property ?CarbonImmutable $checked_at
  * @property ?CarbonImmutable $skipped_at
  */
@@ -40,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'is_approximate',
     'extra_amounts',
     'variants',
+    'stocked_amounts',
     'checked_at',
     'checked_by',
     'skipped_at',
@@ -73,6 +75,7 @@ class ShoppingListItem extends Model
             'is_approximate' => 'boolean',
             'extra_amounts' => 'array',
             'variants' => 'array',
+            'stocked_amounts' => 'array',
             'checked_at' => 'immutable_datetime',
             'skipped_at' => 'immutable_datetime',
         ];

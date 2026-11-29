@@ -12,11 +12,16 @@ use Illuminate\Support\Facades\DB;
  *
  * Products whose position was skipped or replaced by a substitute keep
  * their stock as it is: they were not bought, and nobody knows how much
- * of what was there got used.
+ * of what was there got used. A purchase that gave something back to the
+ * pantry for a skipped meal counts with what it really bought, since the
+ * plan no longer tells.
  */
 class LeftoverStocker
 {
-    public function __construct(private readonly ShoppingForecaster $forecaster) {}
+    public function __construct(
+        private readonly ShoppingForecaster $forecaster,
+        private readonly ShoppingListSynchronizer $synchronizer,
+    ) {}
 
     /**
      * Replace the pantry stock of every product the period used with the
@@ -24,7 +29,8 @@ class LeftoverStocker
      */
     public function stock(ShoppingList $list): void
     {
-        $forecast = $this->forecaster->forecastPeriod($list->starts_on, $list->ends_on);
+        $restocked = $list->items->filter(fn (ShoppingListItem $item) => $item->isBought() && $item->stocked_amounts !== null);
+        $forecast = $this->forecaster->forecastPeriod($list->starts_on, $list->ends_on, $this->synchronizer->boughtAmounts($restocked));
 
         $dropped = $list->items
             ->reject(fn (ShoppingListItem $item) => $item->is_manual || ! $item->isSettled() || $item->isBought())

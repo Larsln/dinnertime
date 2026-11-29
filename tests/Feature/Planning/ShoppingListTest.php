@@ -343,6 +343,40 @@ class ShoppingListTest extends TestCase
         $this->postJson("/api/v1/shopping-lists/{$listId}/stock-leftovers")->assertConflict();
     }
 
+    public function test_a_skipped_meal_gives_what_was_bought_for_it_to_the_pantry(): void
+    {
+        $rice = $this->product('Reis', [500]);
+        $cream = $this->product('Sahne', [200]);
+        $beans = $this->product('Bohnen', [400]);
+        $curry = $this->plan('2026-11-16', $this->recipe('Curry', [[$rice, 150, 'gram'], [$cream, 100, 'gram'], [$beans, 100, 'gram']]));
+        $this->plan('2026-11-17', $this->recipe('Pfanne', [[$rice, 200, 'gram']]));
+        $list = $this->createList()->json('data');
+
+        foreach (array_filter($list['items'], fn (array $item) => $item['product']['name'] !== 'Bohnen') as $item) {
+            $this->patchJson("/api/v1/shopping-list-items/{$item['id']}", ['checked' => true])->assertOk();
+        }
+
+        $this->postJson("/api/v1/meal-plan/{$curry->id}/skip")->assertNoContent();
+
+        $this->assertModelMissing($curry);
+        $this->assertSame(150.0, PantryItem::where('product_id', $rice->id)->sole()->amount);
+        $this->assertSame(200.0, PantryItem::where('product_id', $cream->id)->sole()->amount);
+        $this->assertFalse(PantryItem::where('product_id', $beans->id)->exists());
+        $this->assertSame(['Reis', 'Sahne'], $this->productNames($list['id']));
+
+        $this->postJson("/api/v1/shopping-lists/{$list['id']}/stock-leftovers")->assertOk();
+        $this->assertSame(300.0, (float) PantryItem::where('product_id', $rice->id)->sum('amount'));
+        $this->assertSame(200.0, (float) PantryItem::where('product_id', $cream->id)->sum('amount'));
+    }
+
+    public function test_a_side_or_a_cooked_meal_cannot_be_skipped(): void
+    {
+        $curry = $this->plan('2026-11-16', $this->recipe('Curry', []));
+        $curry->update(['cooked_at' => now()]);
+
+        $this->postJson("/api/v1/meal-plan/{$curry->id}/skip")->assertUnprocessable();
+    }
+
     public function test_a_skipped_position_stays_off_the_list_and_out_of_the_pantry(): void
     {
         $rice = $this->product('Reis', [500]);

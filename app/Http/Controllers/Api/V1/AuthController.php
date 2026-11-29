@@ -113,4 +113,19 @@ class AuthController extends Controller
     {
         return new UserResource($request->user());
     }
+
+    /**
+     * Change what the signed-in user decided for themselves: the time of
+     * day they are asked how the meal was, or not to be asked at all.
+     */
+    public function update(Request $request): UserResource
+    {
+        $data = $request->validate([
+            'meal_check_time' => ['present', 'nullable', 'date_format:H:i'],
+        ]);
+
+        $request->user()->update($data);
+
+        return new UserResource($request->user());
+    }
 }

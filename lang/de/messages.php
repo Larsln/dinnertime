@@ -18,4 +18,5 @@ return [
 
     'part_not_used' => 'Dieses Rezept ergibt nichts, was das Gericht braucht.',
 
+    'meal_not_skippable' => 'Eine Beilage oder ein gekochtes Essen kann nicht ausfallen.',
 ];

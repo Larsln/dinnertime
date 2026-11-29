@@ -12,7 +12,7 @@ use Laravel\Sanctum\HasApiTokens;
 /**
  * Household member. Signs in with a local password, an OIDC provider or both.
  */
-#[Fillable(['username', 'name', 'email', 'password', 'oidc_sub', 'oidc_link_allowed'])]
+#[Fillable(['username', 'name', 'email', 'password', 'oidc_sub', 'oidc_link_allowed', 'meal_check_time'])]
 #[Hidden(['password'])]
 class User extends Authenticatable
 {

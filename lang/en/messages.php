@@ -18,4 +18,5 @@ return [
 
     'part_not_used' => 'This recipe yields nothing the dish needs.',
 
+    'meal_not_skippable' => 'A side or a meal that was cooked cannot be skipped.',
 ];

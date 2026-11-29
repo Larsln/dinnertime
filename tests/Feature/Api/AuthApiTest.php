@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class AuthApiTest extends TestCase
@@ -96,5 +97,15 @@ class AuthApiTest extends TestCase
             'device_name' => 'Web',
         ])->assertOk();
         $this->assertSame(1, User::count());
+    }
+
+    public function test_a_member_sets_the_time_they_are_asked_how_the_meal_was(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->getJson('/api/v1/auth/user')->assertJsonPath('data.meal_check_time', null);
+        $this->patchJson('/api/v1/auth/user', ['meal_check_time' => '20:30'])->assertOk()->assertJsonPath('data.meal_check_time', '20:30');
+        $this->patchJson('/api/v1/auth/user', ['meal_check_time' => '8pm'])->assertUnprocessable();
+        $this->patchJson('/api/v1/auth/user', ['meal_check_time' => null])->assertOk()->assertJsonPath('data.meal_check_time', null);
     }
 }

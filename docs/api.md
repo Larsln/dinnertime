@@ -26,6 +26,7 @@ ISO 8601 in UTC. Amounts of a product are always given in its base unit
 | POST | `/auth/oidc` | `id_token`, `device_name` | `{token, user}`; `404` without a provider |
 | POST | `/auth/logout` | | `204`, revokes the token in use |
 | GET | `/auth/user` | | User |
+| PATCH | `/auth/user` | `meal_check_time` | User; `meal_check_time` is the time of day (`HH:MM`, local to the device) from which clients ask how today's meals were, `null` to not be asked |
 
 `auth_methods` lists `password` and, if a provider is configured, `oidc`.
 `oidc` is `null` or `{issuer, client_id}`. Clients run the authorization code
@@ -35,7 +36,7 @@ uses the same username, the sign-in is refused with `422` on `id_token` unless
 an administrator released that account with `php artisan user:link-oidc`.
 `content_locale` is the language the household writes recipes in.
 
-**User:** `{id, username, name, email}`
+**User:** `{id, username, name, email, meal_check_time}`
 
 ## Realtime
 
@@ -356,6 +357,7 @@ or `import`.
 | PUT | `/meal-plan/{id}/portion-feedback` | `verdict`: `too_small`, `right`, `too_big` or `null` | Entry |
 | POST | `/meal-plan/shift` | `from`, `days` (−14 to 14, not 0) | The Entries that moved: all not cooked from that day on |
 | GET | `/meal-plan/reasons` | `?from=&to=` | `{data: [{entry_id, reasons: [Reason]}]}` for the entries of the period |
+| POST | `/meal-plan/{id}/skip` | | `204`; drops a meal that is not cooked after all with its sides and parts and puts what was bought for it into the pantry; `422` for a side or a cooked meal |
 | POST | `/meal-plan/suggest` | PlanRequest | List of Suggestion plus `meta.candidate_count`; nothing is saved |
 | POST | `/meal-plan/batch` | `entries: [{date, meal, recipe_id, servings, side_recipe_ids?}]` | The Entries of the dishes that were added, `201`; their sides are added with them |
 

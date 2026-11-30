@@ -14,6 +14,7 @@ import {
 } from 'lucide-vue-next';
 import { mealPlanApi, shoppingApi } from '@/api/planning';
 import type { MealPlanEntry, PlanReason } from '@/api/types';
+import { usePlanDrag } from '@/composables/usePlanDrag';
 import { useToasts } from '@/composables/useToasts';
 import { addDays, fromIsoDate, isoWeek, startOfWeek, toIsoDate, weekDays } from '@/lib/dates';
 import { formatDay, formatLongDay } from '@/lib/format';
@@ -32,9 +33,10 @@ import StatusBadge from '@/components/ui/StatusBadge.vue';
 /**
  * The meal plan of one week with manual entries, the leftover-aware
  * generator and the step on to the shopping list. Every meal tells why it
- * goes with the others and shows the sides served with it. Meals can be changed, moved, and the whole plan
- * from a day on pushed back or brought forward; the shopping list follows
- * on the server.
+ * goes with the others and shows the sides served with it. Meals can be
+ * changed, moved by their menu or by dragging them onto another day, and
+ * the whole plan from a day on pushed back or brought forward; the
+ * shopping list follows on the server.
  */
 const DAYS_PER_WEEK = 7;
 
@@ -144,13 +146,18 @@ const setCooked = useMutation({
 });
 
 const move = useMutation({
-    mutationFn: (change: { entry: MealPlanEntry; days: number }) =>
-        mealPlanApi.update(change.entry.id, {
-            date: toIsoDate(addDays(fromIsoDate(change.entry.date), change.days)),
-        }),
+    mutationFn: (change: { entry: MealPlanEntry; date: string }) =>
+        mealPlanApi.update(change.entry.id, { date: change.date }),
     onSuccess: refresh,
     onError: showError,
 });
+
+function moveBy(entry: MealPlanEntry, days: number): void {
+    move.mutate({ entry, date: toIsoDate(addDays(fromIsoDate(entry.date), days)) });
+}
+
+const drag = usePlanDrag((entry, date) => move.mutate({ entry, date }));
+const { dragged, target: dropDay } = drag;
 
 const shift = useMutation({
     mutationFn: (change: { from: string; days: number }) => mealPlanApi.shift(change.from, change.days),
@@ -202,7 +209,16 @@ const createList = useMutation({
     <WeekStrip :days="days" :today="today" :planned="daysWithEntries" @select="scrollToDay" />
 
     <div class="space-y-6">
-        <section v-for="day in days" :id="`day-${day}`" :key="day" class="scroll-mt-4">
+        <section
+            v-for="day in days"
+            :id="`day-${day}`"
+            :key="day"
+            class="scroll-mt-4 rounded-card outline-offset-8 outline-accent"
+            :class="{ 'outline-2 outline-dashed': dropDay === day }"
+            @dragover="drag.over(day, $event)"
+            @dragleave="drag.leave(day, $event)"
+            @drop.prevent="drag.drop(day)"
+        >
             <div class="mb-2 flex items-center gap-3">
                 <h2 class="text-lg font-display font-bold">{{ formatLongDay(day, locale) }}</h2>
                 <StatusBadge v-if="day === today" tone="info">{{ t('plan.today') }}</StatusBadge>
@@ -225,9 +241,14 @@ const createList = useMutation({
                     :sides="sides.get(entry.id)"
                     :parts="parts.get(entry.id)"
                     :reasons="reasonsByEntry.get(entry.id)"
+                    draggable="true"
+                    class="cursor-grab"
+                    :class="{ 'opacity-50': dragged?.id === entry.id }"
+                    @dragstart="drag.start(entry, $event)"
+                    @dragend="drag.end"
                     @cooked="(cooked) => setCooked.mutate({ id: entry.id, cooked })"
                     @edit="startEditing(entry)"
-                    @move="(days) => move.mutate({ entry, days })"
+                    @move="(days) => moveBy(entry, days)"
                     @remove="remove.mutate(entry.id)"
                     @remove-side="(id) => remove.mutate(id)"
                 />

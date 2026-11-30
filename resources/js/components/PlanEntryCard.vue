@@ -17,7 +17,8 @@ import CheckboxField from '@/components/ui/CheckboxField.vue';
  * One planned meal: cover of the recipe, meal, title and portions, the
  * sides served with it and the ingredients made at home for it, why it goes with the rest of the plan, how the
  * portion was once it was eaten, the switch for "cooked" and a menu to
- * change, move or remove it.
+ * change, move or remove it. The links inside do not drag on their own,
+ * so that the page can let the whole card be dragged.
  */
 const props = withDefaults(
     defineProps<{
@@ -58,12 +59,14 @@ const actions = computed(() => [
         <RouterLink
             :to="cookingRoute(entry)"
             class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-field bg-accent-soft"
+            draggable="false"
             :aria-label="entry.recipe.title"
         >
             <img
                 v-if="entry.recipe.cover_url"
                 :src="entry.recipe.cover_url"
                 alt=""
+                draggable="false"
                 class="size-full object-cover"
                 loading="lazy"
             />
@@ -79,6 +82,7 @@ const actions = computed(() => [
             <RouterLink
                 :to="cookingRoute(entry)"
                 class="line-clamp-2 font-semibold hover:text-accent-deep"
+                draggable="false"
                 :class="isCooked ? 'text-ink-muted line-through' : 'text-ink'"
             >
                 {{ entry.recipe.title }}

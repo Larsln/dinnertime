@@ -302,7 +302,8 @@ to signed-in users; its content is never returned.
 | DELETE | `/product-aliases/{id}` | | `204` |
 
 - **Product:** `{id, name, plural_name, icon, base_unit, is_pantry_staple,
-  shelf_life_opened_days, note, buy_as_id, buy_as: {id, name}|null, status,
+  shelf_life_opened_days, note, buy_as_id, buy_as: {id, name}|null, generic_id,
+  generic: {id, name}|null, status,
   enriched_at, recipe_count, store_section: StoreSection|null,
   aliases: [string], conversions: [Conversion], offers: [Offer]}`.
   `is_pantry_staple` marks what the household always has, so it is neither
@@ -312,7 +313,13 @@ to signed-in users; its content is never returned.
   red onions or pickles for pickle brine: it shares that product's item on
   the shopping list, while recipes keep naming this one. It is one level
   deep, so a product others are bought as cannot be bought as something
-  else (`422`). Changing it refreshes the shopping lists still running. `status` is `suggested`
+  else (`422`). Changing it refreshes the shopping lists still running.
+  `generic_id` names the generic product this one is a kind of, such as
+  onion for red onion. A recipe that asks for the generic is content with
+  any kind, one that asks for a kind is not content with another: when a
+  period needs both, the kind is bought for both, and kinds at home serve
+  the generic need. It is one level deep and both share the base unit
+  (`422`). Changing it refreshes the running shopping lists too. `status` is `suggested`
   or `confirmed`. `icon` is the key of a line icon for the shopping list
   tile (listed in `resources/icons/products/manifest.json`; clients show the generic icon of the store section, `section-<key>`, for products without one or with a key they do not know), or
   `null`. `recipe_count`, `conversions` and `offers` are only present on
@@ -478,7 +485,7 @@ Without `expires_on` the expiry follows from the product's shelf life.
 | GET | `/shopping-lists/{id}` | | ShoppingList |
 | POST | `/shopping-lists/{id}/stock-leftovers` | | ShoppingList; `409` when done before |
 | POST | `/shopping-lists/{id}/items` | `label` or `product_id`, `quantity` | Manual Item, `201`. A label that names a product is linked to it. A product added by hand before is answered with its Item, unchecked, `200` |
-| PATCH | `/shopping-list-items/{id}` | `checked: bool`, `skipped: bool`, `substitute_product_id` or `substitute_label`, `label`, `quantity` | Item |
+| PATCH | `/shopping-list-items/{id}` | `checked: bool`, `skipped: bool`, `substitute_product_id` or `substitute_label`, `bought_product_id`, `label`, `quantity` | Item |
 | DELETE | `/shopping-list-items/{id}` | | `204` |
 
 - **ShoppingList:** `{id, starts_on, ends_on, leftovers_stocked_at,
@@ -493,7 +500,9 @@ Without `expires_on` the expiry follows from the product's shelf life.
   packages: [{package_id, label, amount, count}], leftover_amount,
   wasted_amount, uses: [{date, recipe_id, title, amount}], is_approximate,
   extra_amounts: [{quantity, unit_code}], variants: [Variant], checked_at,
-  skipped_at, substitute: {product_id, name}|null, product: Product|null}`
+  skipped_at, substitute: {product_id, name}|null,
+  bought: {product_id, name}|null, choices: [{product_id, name}],
+  product: Product|null}`
   `quantity` is how much to buy of a manual item in the household's own
   words, such as "3" or "500 g", at most 50 characters. It is shown as
   written and counts for nothing; other items ignore it.
@@ -518,7 +527,10 @@ that it is not bought at all, for example because the ingredient is left
 out. A substitute, sent together with `checked: true`, states that
 something else was bought in its place: a product, or any text, which is
 linked to the product known under that name. Opening an item again with
-`checked: false` forgets its substitute. Skipped and substituted items
+`checked: false` forgets its substitute. The item of a generic product
+lists its kinds as `choices`; `bought_product_id`, sent together with
+`checked: true`, names the one that was taken (`422` for anything else),
+which is what goes into the stock. Skipped and substituted items
 stay through a refresh, keep their product off the list, add nothing to
 the stock, and when leftovers are moved to the pantry the stock of their
 products stays as it is.

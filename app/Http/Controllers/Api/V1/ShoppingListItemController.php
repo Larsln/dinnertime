@@ -14,7 +14,7 @@ use Illuminate\Http\Response;
 
 class ShoppingListItemController extends Controller
 {
-    private const array RELATIONS = ['product.storeSection', 'product.offers.store', 'substituteProduct'];
+    private const array RELATIONS = ['product.storeSection', 'product.offers.store', 'product.kinds', 'substituteProduct', 'boughtProduct'];
 
     /**
      * Add a manual position: a product, or free text that is linked to the
@@ -34,7 +34,7 @@ class ShoppingListItemController extends Controller
             ? $shoppingList->items()->create(['label' => $request->validated('label'), 'is_manual' => true, ...$quantity])
             : $shoppingList->items()->updateOrCreate(
                 ['product_id' => $product->id, 'is_manual' => true],
-                ['checked_at' => null, 'checked_by' => null, 'skipped_at' => null, 'substitute_product_id' => null, 'substitute_label' => null, ...$quantity],
+                ['checked_at' => null, 'checked_by' => null, 'skipped_at' => null, 'substitute_product_id' => null, 'substitute_label' => null, 'bought_product_id' => null, ...$quantity],
             );
 
         return new ShoppingListItemResource($item->refresh()->load(self::RELATIONS));
@@ -45,7 +45,9 @@ class ShoppingListItemController extends Controller
      * how much to buy of it. Checking
      * it off states it was bought, with a substitute that something else
      * was bought in its place, and skipping it that it is not bought at
-     * all. A position that is opened again forgets its substitute.
+     * all. A position for a generic product is checked off with the kind
+     * that was taken. A position that is opened again forgets its
+     * substitute and its kind.
      */
     public function update(ShoppingListItemRequest $request, ShoppingListItem $item, ProductResolver $products): ShoppingListItemResource
     {
@@ -72,9 +74,16 @@ class ShoppingListItemController extends Controller
             $item->substitute_label = $item->substitute_product_id === null && filled($label) ? $label : null;
         }
 
+        if ($request->has('bought_product_id')) {
+            $bought = $request->validated('bought_product_id');
+            abort_if($bought !== null && ! $item->product?->kinds()->whereKey($bought)->exists(), 422, __('messages.not_a_kind'));
+            $item->bought_product_id = $bought;
+        }
+
         if ($item->checked_at === null) {
             $item->substitute_product_id = null;
             $item->substitute_label = null;
+            $item->bought_product_id = null;
         }
 
         $item->save();

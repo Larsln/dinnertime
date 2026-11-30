@@ -42,6 +42,7 @@ use Illuminate\Support\Collection;
     'shelf_life_opened_days',
     'note',
     'buy_as_id',
+    'generic_id',
     'status',
     'enriched_at',
     'mealie_food_id',
@@ -123,6 +124,27 @@ class Product extends Model
     public function variants(): HasMany
     {
         return $this->hasMany(Product::class, 'buy_as_id');
+    }
+
+    /**
+     * Generic product this one is a kind of, as red onion is of onion. A
+     * recipe that asks for the generic is content with this kind.
+     *
+     * @return BelongsTo<Product, $this>
+     */
+    public function generic(): BelongsTo
+    {
+        return $this->belongsTo(Product::class, 'generic_id');
+    }
+
+    /**
+     * Kinds of this generic product.
+     *
+     * @return HasMany<Product, $this>
+     */
+    public function kinds(): HasMany
+    {
+        return $this->hasMany(Product::class, 'generic_id');
     }
 
     /**

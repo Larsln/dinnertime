@@ -64,7 +64,7 @@ class SkippedMealStocker
     private function freedBy(ShoppingListItem $item, Collection $recipeIds, string $date): array
     {
         $rows = [
-            ['product_id' => $item->product_id, 'uses' => $item->uses, 'purchase_amount' => $item->purchase_amount],
+            ['product_id' => $item->bought_product_id ?? $item->product_id, 'uses' => $item->uses, 'purchase_amount' => $item->purchase_amount],
             ...($item->variants ?? []),
         ];
         $freed = [];

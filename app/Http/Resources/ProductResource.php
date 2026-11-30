@@ -29,6 +29,8 @@ class ProductResource extends JsonResource
             'note' => $this->note,
             'buy_as_id' => $this->buy_as_id,
             'buy_as' => $this->whenLoaded('buyAs', fn () => $this->buyAs === null ? null : ['id' => $this->buyAs->id, 'name' => $this->buyAs->name]),
+            'generic_id' => $this->generic_id,
+            'generic' => $this->whenLoaded('generic', fn () => $this->generic === null ? null : ['id' => $this->generic->id, 'name' => $this->generic->name]),
             'status' => $this->status,
             'enriched_at' => $this->enriched_at,
             'recipe_count' => $this->whenCounted('ingredients'),

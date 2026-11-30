@@ -25,7 +25,8 @@ class LeftoverStocker
 
     /**
      * Replace the pantry stock of every product the period used with the
-     * amounts the forecast expects to remain.
+     * amounts the forecast expects to remain. What was bought of a
+     * generic product is stocked as the kind that was taken.
      */
     public function stock(ShoppingList $list): void
     {
@@ -36,17 +37,21 @@ class LeftoverStocker
             ->reject(fn (ShoppingListItem $item) => $item->is_manual || ! $item->isSettled() || $item->isBought())
             ->flatMap(fn (ShoppingListItem $item) => $item->productIds());
 
-        DB::transaction(function () use ($list, $forecast, $dropped) {
+        $taken = $list->items
+            ->filter(fn (ShoppingListItem $item) => $item->isBought() && $item->bought_product_id !== null)
+            ->pluck('bought_product_id', 'product_id');
+
+        DB::transaction(function () use ($list, $forecast, $dropped, $taken) {
             foreach ($forecast->products as $product) {
                 if ($dropped->contains($product->product->id)) {
                     continue;
                 }
 
-                PantryItem::where('product_id', $product->product->id)->delete();
+                PantryItem::whereIn('product_id', [$product->product->id, ...$product->pooled])->delete();
 
                 foreach ($product->remainingLots as $lot) {
                     PantryItem::create([
-                        'product_id' => $product->product->id,
+                        'product_id' => ($lot->isBought ? $taken->get($product->product->id) : null) ?? $lot->productId ?? $product->product->id,
                         'amount' => $lot->amount,
                         'opened_on' => $lot->openedOn,
                         'expires_on' => $lot->expiresOn,

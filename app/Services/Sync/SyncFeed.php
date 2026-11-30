@@ -133,7 +133,7 @@ class SyncFeed
             'tools' => [Tool::query()->withCount('recipes'), ToolResource::class],
             'stores' => [Store::query()->withCount('offers'), StoreResource::class],
             'products' => [
-                Product::query()->with(['storeSection', 'aliases', 'buyAs', 'conversions.unit', 'offers.store'])->withCount('ingredients'),
+                Product::query()->with(['storeSection', 'aliases', 'buyAs', 'generic', 'conversions.unit', 'offers.store'])->withCount('ingredients'),
                 ProductResource::class,
             ],
             'recipes' => [
@@ -142,7 +142,7 @@ class SyncFeed
             ],
             'meal_plan_entries' => [MealPlanEntry::query()->with(['recipe.tags', 'feedback']), MealPlanEntryResource::class],
             'pantry_items' => [PantryItem::query()->with('product.storeSection'), PantryItemResource::class],
-            'shopping_lists' => [ShoppingList::query()->with(['items.product.storeSection', 'items.product.offers.store', 'items.substituteProduct']), ShoppingListResource::class],
+            'shopping_lists' => [ShoppingList::query()->with(['items.product.storeSection', 'items.product.offers.store', 'items.product.kinds', 'items.substituteProduct', 'items.boughtProduct']), ShoppingListResource::class],
         ];
     }
 }

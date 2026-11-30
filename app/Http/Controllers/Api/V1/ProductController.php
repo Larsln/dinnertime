@@ -19,7 +19,7 @@ use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
-    private const array DETAIL_RELATIONS = ['storeSection', 'aliases', 'buyAs', 'conversions.unit', 'offers.store'];
+    private const array DETAIL_RELATIONS = ['storeSection', 'aliases', 'buyAs', 'generic', 'conversions.unit', 'offers.store'];
 
     /**
      * List products, optionally filtered by name or alias.
@@ -31,7 +31,7 @@ class ProductController extends Controller
         ]);
 
         $products = Product::query()
-            ->with(['storeSection', 'aliases', 'buyAs'])
+            ->with(['storeSection', 'aliases', 'buyAs', 'generic'])
             ->when($filters['search'] ?? null, fn (Builder $query, string $search) => $query
                 ->where(fn (Builder $query) => $query
                     ->whereLike('name', "%{$search}%")
@@ -80,14 +80,15 @@ class ProductController extends Controller
 
     /**
      * Change the details of a product. When it is bought as another product
-     * from now on, or no longer, or starts or stops being a staple, the
-     * running shopping lists follow.
+     * from now on, or no longer, becomes a kind of another one or stops
+     * being one, or starts or stops being a staple, the running shopping
+     * lists follow.
      */
     public function update(ProductRequest $request, Product $product, ShoppingListRefresher $lists): ProductResource
     {
         $product->update($request->validated());
 
-        if ($product->wasChanged(['buy_as_id', 'is_pantry_staple'])) {
+        if ($product->wasChanged(['buy_as_id', 'generic_id', 'is_pantry_staple'])) {
             $lists->running();
         }
 

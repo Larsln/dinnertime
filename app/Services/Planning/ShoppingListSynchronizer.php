@@ -118,7 +118,8 @@ class ShoppingListSynchronizer
 
     /**
      * Product and amount of everything checked positions bought, their
-     * variants included.
+     * variants included. A generic position counts as the kind that was
+     * taken, and still answers for the generic product itself.
      *
      * @param  Collection<int, ShoppingListItem>  $checked
      * @return list<array{0: int, 1: float}>
@@ -128,7 +129,8 @@ class ShoppingListSynchronizer
         $purchases = [];
 
         foreach ($checked->whereNotNull('product_id') as $item) {
-            $purchases[] = [$item->product_id, (float) $item->purchase_amount];
+            $purchases[] = [$item->bought_product_id ?? $item->product_id, (float) $item->purchase_amount];
+            $purchases[] = [$item->product_id, 0.0];
 
             foreach ($item->variants ?? [] as $variant) {
                 $purchases[] = [$variant['product_id'], (float) ($variant['purchase_amount'] ?? 0)];

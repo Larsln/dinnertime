@@ -9,6 +9,9 @@ return [
 
     'product_in_use' => 'Das Produkt wird in Rezepten verwendet und kann nicht gelöscht werden.',
     'buy_as_nested' => '„Kaufen als“ geht nur eine Ebene tief: nicht als das Produkt selbst, nicht als ein Produkt, das schon als etwas anderes gekauft wird, und nicht für ein Produkt, als das schon andere gekauft werden.',
+    'generic_nested' => 'Sorten gehen nur eine Ebene tief: nicht vom Produkt selbst, nicht von einem Produkt, das selbst eine Sorte ist, und nicht für ein Produkt, das eigene Sorten hat.',
+    'generic_unit' => 'Eine Sorte wird in derselben Grundeinheit gemessen wie ihr Oberbegriff.',
+    'not_a_kind' => 'Das ist keine Sorte dieses Produkts.',
 
     'tool_in_use' => 'Das Hilfsmittel wird in Rezepten verwendet und kann nicht gelöscht werden.',
 

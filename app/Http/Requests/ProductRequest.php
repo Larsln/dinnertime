@@ -37,6 +37,7 @@ class ProductRequest extends FormRequest
             'shelf_life_opened_days' => ['sometimes', 'nullable', 'integer', 'between:1,3650'],
             'note' => ['sometimes', 'nullable', 'string', 'max:500'],
             'buy_as_id' => ['sometimes', 'nullable', 'integer', 'exists:products,id', $this->buyAsRule()],
+            'generic_id' => ['sometimes', 'nullable', 'integer', 'exists:products,id', $this->genericRule()],
         ];
     }
 
@@ -55,6 +56,29 @@ class ProductRequest extends FormRequest
                 $fail(__('messages.buy_as_nested'));
             } elseif ($target?->buy_as_id !== null) {
                 $fail(__('messages.buy_as_nested'));
+            }
+        };
+    }
+
+    /**
+     * A product is a kind of a generic one only a single level deep: not
+     * of itself, not of a product that is a kind itself, and not while it
+     * has kinds of its own. Both are measured in the same base unit, so
+     * their stock can be counted together.
+     */
+    private function genericRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) {
+            $product = $this->route('product');
+            $generic = Product::find($value);
+            $baseUnit = $this->input('base_unit') ?? ($product instanceof Product ? $product->base_unit->value : null);
+
+            if ($product instanceof Product && ($generic?->is($product) || $product->kinds()->exists())) {
+                $fail(__('messages.generic_nested'));
+            } elseif ($generic?->generic_id !== null) {
+                $fail(__('messages.generic_nested'));
+            } elseif ($baseUnit !== null && $generic !== null && $generic->base_unit->value !== $baseUnit) {
+                $fail(__('messages.generic_unit'));
             }
         };
     }

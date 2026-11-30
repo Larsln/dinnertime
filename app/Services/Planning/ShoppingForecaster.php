@@ -34,6 +34,7 @@ class ShoppingForecaster
     public function __construct(
         private readonly IngredientConverter $converter,
         private readonly ProductLedger $ledger,
+        private readonly GenericNeeds $generics,
     ) {
         $this->recipeLines = new WeakMap;
     }
@@ -64,11 +65,7 @@ class ShoppingForecaster
     {
         usort($meals, fn (PlannedMeal $a, PlannedMeal $b) => $a->date <=> $b->date);
 
-        $products = [];
-        $demands = [];
-        $approximate = [];
-        $unquantified = [];
-        $unconverted = [];
+        $needs = [];
         $unresolved = [];
         $staples = [];
         $stapleUses = [];
@@ -89,16 +86,16 @@ class ShoppingForecaster
                     $staples[$product->id] = $product;
                     $stapleUses[$product->id][$meal->date->toDateString().'-'.$meal->recipe->id] = new Demand($meal->date, $meal->recipe, 0);
                 } else {
-                    $products[$product->id] = $product;
+                    $need = $needs[$product->id] ??= new ProductNeed($product);
 
                     if ($amount === null && $line['quantity'] === null) {
-                        $unquantified[$product->id] = true;
+                        $need->unquantified = true;
                     } elseif ($amount === null) {
                         $unitKey = $line['unitId'] ?? 0;
-                        $unconverted[$product->id][$unitKey] = ($unconverted[$product->id][$unitKey] ?? 0) + $line['quantity'] * $scale;
+                        $need->unconverted[$unitKey] = ($need->unconverted[$unitKey] ?? 0) + $line['quantity'] * $scale;
                     } else {
-                        $demands[$product->id][] = new Demand($meal->date, $meal->recipe, $amount->amount * $scale);
-                        $approximate[$product->id] = ($approximate[$product->id] ?? false) || $amount->approximate;
+                        $need->demands[] = new Demand($meal->date, $meal->recipe, $amount->amount * $scale);
+                        $need->approximate = $need->approximate || $amount->approximate;
                     }
                 }
             }
@@ -107,14 +104,15 @@ class ShoppingForecaster
         $lots = $pantry->groupBy('product_id');
 
         return new ShoppingForecast(
-            array_values(array_map(fn (Product $product) => $this->ledger->forecast(
-                $product,
-                $demands[$product->id] ?? [],
-                $this->lotsOf($lots->get($product->id, collect())),
-                $approximate[$product->id] ?? false,
-                $unquantified[$product->id] ?? false,
-                $this->unconvertedAmounts($unconverted[$product->id] ?? []),
-            ), $products)),
+            array_values(array_map(fn (ProductNeed $need) => $this->ledger->forecast(
+                $need->product,
+                $need->demands,
+                $this->lotsOf($lots, [$need->product->id, ...$need->pooled]),
+                $need->approximate,
+                $need->unquantified,
+                $this->unconvertedAmounts($need->unconverted),
+                $need->pooled,
+            ), $this->generics->pool($needs))),
             array_keys($unresolved),
             array_values(array_map(fn (Product $product) => new StapleNeed($product, array_values($stapleUses[$product->id])), $staples)),
         );
@@ -164,13 +162,17 @@ class ShoppingForecaster
     }
 
     /**
-     * @param  Collection<int, PantryItem>  $items
+     * Stock on hand of the products, each lot naming the one it belongs to.
+     *
+     * @param  Collection<int|string, Collection<int, PantryItem>>  $lots  Pantry items grouped by product id.
+     * @param  list<int>  $productIds
      * @return list<StockLot>
      */
-    private function lotsOf(Collection $items): array
+    private function lotsOf(Collection $lots, array $productIds): array
     {
-        return $items
-            ->map(fn (PantryItem $item) => new StockLot($item->amount, $item->opened_on, $item->expires_on))
+        return collect($productIds)
+            ->flatMap(fn (int $id) => $lots->get($id, collect()))
+            ->map(fn (PantryItem $item) => new StockLot($item->amount, $item->opened_on, $item->expires_on, $item->product_id))
             ->values()
             ->all();
     }

@@ -11,7 +11,7 @@ use App\Services\Planning\ShoppingListSynchronizer;
 
 class ShoppingListController extends Controller
 {
-    private const array ITEM_RELATIONS = ['items.product.storeSection', 'items.product.offers.store', 'items.substituteProduct'];
+    private const array ITEM_RELATIONS = ['items.product.storeSection', 'items.product.offers.store', 'items.product.kinds', 'items.substituteProduct', 'items.boughtProduct'];
 
     /**
      * Show the list of the latest period.

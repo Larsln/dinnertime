@@ -20,6 +20,7 @@ final readonly class ProductForecast
      * @param  bool  $approximate  Whether amounts rely on unconfirmed conversions.
      * @param  bool  $hasUnquantifiedUse  Whether a recipe needs the product without a usable amount.
      * @param  list<UnconvertedAmount>  $unconverted  Needs in recipe units that cannot be converted, bought in addition.
+     * @param  list<int>  $pooled  Ids of the other products whose stock was used along with the product's own.
      */
     public function __construct(
         public Product $product,
@@ -33,6 +34,7 @@ final readonly class ProductForecast
         public bool $approximate,
         public bool $hasUnquantifiedUse,
         public array $unconverted = [],
+        public array $pooled = [],
     ) {}
 
     /**

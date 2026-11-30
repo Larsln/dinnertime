@@ -15,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * manual positions and ingredients without a product only carry a label.
  * Products bought as the position's product are listed as its variants.
  *
+ * A position for a generic product is checked off with the kind that was
+ * taken, which is what goes into the stock then.
+ *
  * A position is settled by checking it off or by skipping it. A skipped
  * one is not bought at all, and one checked off with a substitute was
  * replaced by something else, so neither adds its product to the stock.
@@ -49,6 +52,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'skipped_at',
     'substitute_product_id',
     'substitute_label',
+    'bought_product_id',
 ])]
 class ShoppingListItem extends Model
 {
@@ -111,6 +115,16 @@ class ShoppingListItem extends Model
     public function substituteProduct(): BelongsTo
     {
         return $this->belongsTo(Product::class, 'substitute_product_id');
+    }
+
+    /**
+     * Kind of the position's generic product that was bought.
+     *
+     * @return BelongsTo<Product, $this>
+     */
+    public function boughtProduct(): BelongsTo
+    {
+        return $this->belongsTo(Product::class, 'bought_product_id');
     }
 
     /**

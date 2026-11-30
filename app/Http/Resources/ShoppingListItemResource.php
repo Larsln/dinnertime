@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Product;
 use App\Models\ShoppingListItem;
 use App\Models\Unit;
 use Illuminate\Http\Request;
@@ -44,6 +45,13 @@ class ShoppingListItemResource extends JsonResource
                 'product_id' => $this->substitute_product_id,
                 'name' => $this->substituteProduct->name ?? $this->substitute_label,
             ] : null,
+            'bought' => $this->bought_product_id === null ? null : [
+                'product_id' => $this->bought_product_id,
+                'name' => $this->boughtProduct?->name,
+            ],
+            'choices' => $this->product?->relationLoaded('kinds')
+                ? $this->product->kinds->sortBy('name')->map(fn (Product $kind) => ['product_id' => $kind->id, 'name' => $kind->name])->values()->all()
+                : [],
             'product' => new ProductResource($this->whenLoaded('product')),
         ];
     }

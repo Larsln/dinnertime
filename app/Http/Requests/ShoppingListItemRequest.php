@@ -24,6 +24,7 @@ class ShoppingListItemRequest extends FormRequest
             'checked' => ['sometimes', 'boolean'],
             'skipped' => ['sometimes', 'boolean'],
             'substitute_product_id' => ['sometimes', 'nullable', 'integer', Rule::exists('products', 'id')],
+            'bought_product_id' => ['sometimes', 'nullable', 'integer', Rule::exists('products', 'id')],
             'substitute_label' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];
     }

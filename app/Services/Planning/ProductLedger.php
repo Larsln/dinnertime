@@ -22,6 +22,7 @@ class ProductLedger
      * @param  list<Demand>  $demands  Ordered by date.
      * @param  list<StockLot>  $lots  Stock on hand at the start.
      * @param  list<UnconvertedAmount>  $unconverted  Needs that cannot be expressed in the base unit.
+     * @param  list<int>  $pooled  Ids of the other products the stock on hand belongs to.
      */
     public function forecast(
         Product $product,
@@ -30,6 +31,7 @@ class ProductLedger
         bool $approximate,
         bool $hasUnquantifiedUse,
         array $unconverted = [],
+        array $pooled = [],
     ): ProductForecast {
         $purchased = 0.0;
         $wasted = 0.0;
@@ -37,7 +39,7 @@ class ProductLedger
 
         foreach ($demands as $index => $demand) {
             $wasted += $this->discardExpired($lots, $demand->date);
-            $open = $this->consume($lots, $demand->amount);
+            $open = $this->consume($lots, $demand->amount, $demand->only);
 
             if ($open <= self::EPSILON) {
                 continue;
@@ -48,7 +50,7 @@ class ProductLedger
             $selection = $this->picker->pick($need, $product->buyableSizes());
 
             $purchased += $selection->amount;
-            $lots[] = new StockLot($selection->amount - $open, $demand->date, $expiresOn);
+            $lots[] = new StockLot($selection->amount - $open, $demand->date, $expiresOn, $product->id, true);
 
             foreach ($selection->counts as $packageId => $count) {
                 $packageCounts[$packageId] = ($packageCounts[$packageId] ?? 0) + $count;
@@ -69,6 +71,7 @@ class ProductLedger
             approximate: $approximate,
             hasUnquantifiedUse: $hasUnquantifiedUse,
             unconverted: $unconverted,
+            pooled: $pooled,
         );
     }
 
@@ -87,15 +90,20 @@ class ProductLedger
 
     /**
      * Take the amount from the lots, soonest expiry first, and return what
-     * could not be served.
+     * could not be served. With `$only` just the lots of that product
+     * are taken from.
      *
      * @param  list<StockLot>  $lots
      */
-    private function consume(array &$lots, float $amount): float
+    private function consume(array &$lots, float $amount, ?int $only = null): float
     {
         usort($lots, fn (StockLot $a, StockLot $b) => [$a->expiresOn === null, $a->expiresOn] <=> [$b->expiresOn === null, $b->expiresOn]);
 
         foreach ($lots as $lot) {
+            if ($only !== null && $lot->productId !== $only) {
+                continue;
+            }
+
             $taken = min($lot->amount, $amount);
             $lot->amount -= $taken;
             $amount -= $taken;

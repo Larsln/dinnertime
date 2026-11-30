@@ -8,6 +8,7 @@ import type { BaseUnit, Product } from '@/api/types';
 import { useReferenceData } from '@/composables/useReferenceData';
 import { useToasts } from '@/composables/useToasts';
 import BuyAsField from '@/components/BuyAsField.vue';
+import GenericField from '@/components/GenericField.vue';
 import IconPicker from '@/components/IconPicker.vue';
 import ProductOffers from '@/components/ProductOffers.vue';
 import ProductPicker from '@/components/ProductPicker.vue';
@@ -60,6 +61,7 @@ const details = reactive({
     shelfLife: null as number | null,
     note: '',
     buyAs: null as { id: number; name: string } | null,
+    generic: null as { id: number; name: string } | null,
 });
 
 const conversions = ref<ConversionRow[]>([]);
@@ -87,6 +89,7 @@ function load(product: Product): void {
         shelfLife: product.shelf_life_opened_days,
         note: product.note ?? '',
         buyAs: product.buy_as ?? null,
+        generic: product.generic ?? null,
     });
 
     conversions.value = (product.conversions ?? []).map((entry) => ({
@@ -173,6 +176,7 @@ const save = useMutation({
             shelf_life_opened_days: details.shelfLife,
             note: details.note.trim() || null,
             buy_as_id: details.buyAs?.id ?? null,
+            generic_id: details.generic?.id ?? null,
         });
         await saveConversions();
 
@@ -259,6 +263,8 @@ const remove = useMutation({
         </div>
 
         <TextArea v-model="details.note" class="mt-4" :rows="2" :label="t('products.note')" />
+
+        <GenericField v-model="details.generic" class="mt-4" :product="product" />
 
         <BuyAsField v-model="details.buyAs" class="mt-4" :product="product" />
 

@@ -111,6 +111,8 @@ export interface Product {
     note: string | null;
     buy_as_id: number | null;
     buy_as?: { id: number; name: string } | null;
+    generic_id: number | null;
+    generic?: { id: number; name: string } | null;
     status: ReviewStatus;
     enriched_at: string | null;
     recipe_count?: number;
@@ -130,6 +132,7 @@ export interface ProductInput {
     shelf_life_opened_days?: number | null;
     note?: string | null;
     buy_as_id?: number | null;
+    generic_id?: number | null;
 }
 
 export interface RecipeSummary {
@@ -339,6 +342,8 @@ export interface ShoppingListItem extends ShoppingAmounts {
     checked_at: string | null;
     skipped_at: string | null;
     substitute: { product_id: number | null; name: string } | null;
+    bought: { product_id: number; name: string | null } | null;
+    choices: { product_id: number; name: string }[];
     product?: Product | null;
 }
 

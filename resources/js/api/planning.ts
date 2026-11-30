@@ -91,8 +91,13 @@ export const shoppingApi = {
         listId: number,
         entry: ({ label: string } | { product_id: number }) & { quantity?: string | null },
     ) => data(api.post<{ data: ShoppingListItem }>(`/shopping-lists/${listId}/items`, entry)),
-    setChecked: (itemId: number, checked: boolean) =>
-        data(api.patch<{ data: ShoppingListItem }>(`/shopping-list-items/${itemId}`, { checked })),
+    setChecked: (itemId: number, checked: boolean, boughtProductId: number | null = null) =>
+        data(
+            api.patch<{ data: ShoppingListItem }>(`/shopping-list-items/${itemId}`, {
+                checked,
+                ...(boughtProductId === null ? {} : { bought_product_id: boughtProductId }),
+            }),
+        ),
     setQuantity: (itemId: number, quantity: string | null) =>
         data(api.patch<{ data: ShoppingListItem }>(`/shopping-list-items/${itemId}`, { quantity })),
     setSkipped: (itemId: number, skipped: boolean) =>

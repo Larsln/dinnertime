@@ -87,10 +87,14 @@ export const shoppingApi = {
     sync: (period: Period) => data(api.post<{ data: ShoppingList }>('/shopping-lists', period)),
     stockLeftovers: (id: number) =>
         data(api.post<{ data: ShoppingList }>(`/shopping-lists/${id}/stock-leftovers`)),
-    addItem: (listId: number, entry: { label: string } | { product_id: number }) =>
-        data(api.post<{ data: ShoppingListItem }>(`/shopping-lists/${listId}/items`, entry)),
+    addItem: (
+        listId: number,
+        entry: ({ label: string } | { product_id: number }) & { quantity?: string | null },
+    ) => data(api.post<{ data: ShoppingListItem }>(`/shopping-lists/${listId}/items`, entry)),
     setChecked: (itemId: number, checked: boolean) =>
         data(api.patch<{ data: ShoppingListItem }>(`/shopping-list-items/${itemId}`, { checked })),
+    setQuantity: (itemId: number, quantity: string | null) =>
+        data(api.patch<{ data: ShoppingListItem }>(`/shopping-list-items/${itemId}`, { quantity })),
     setSkipped: (itemId: number, skipped: boolean) =>
         data(api.patch<{ data: ShoppingListItem }>(`/shopping-list-items/${itemId}`, { skipped })),
     substitute: (

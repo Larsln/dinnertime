@@ -89,7 +89,7 @@ const sync = useMutation({
 });
 
 const addManual = useMutation({
-    mutationFn: (entry: { label: string } | { product_id: number }) =>
+    mutationFn: (entry: ({ label: string } | { product_id: number }) & { quantity?: string }) =>
         shoppingApi.addItem(list.data.value?.id ?? 0, entry),
     onSuccess: refresh,
     onError: showError,
@@ -125,8 +125,12 @@ const stock = useMutation({
 
         <ShoppingAddField
             class="mb-6"
-            @product="(product) => addManual.mutate({ product_id: product.id })"
-            @text="(label) => addManual.mutate({ label })"
+            quantities
+            @product="
+                (product, quantity) =>
+                    addManual.mutate({ product_id: product.id, ...(quantity ? { quantity } : {}) })
+            "
+            @text="(label, quantity) => addManual.mutate({ label, ...(quantity ? { quantity } : {}) })"
         />
 
         <section v-for="section in sections" :key="section.title" class="mb-6">

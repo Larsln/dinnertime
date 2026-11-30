@@ -19,7 +19,8 @@ class ShoppingListItemController extends Controller
     /**
      * Add a manual position: a product, or free text that is linked to the
      * product known under that name. A product that was added by hand
-     * before is put back on the list instead of being listed twice.
+     * before is put back on the list instead of being listed twice. How
+     * much to buy can be said in the household's own words.
      */
     public function store(ShoppingListItemRequest $request, ShoppingList $shoppingList, ProductResolver $products): ShoppingListItemResource
     {
@@ -27,18 +28,21 @@ class ShoppingListItemController extends Controller
             ? Product::findOrFail($request->validated('product_id'))
             : $products->find($request->validated('label'));
 
+        $quantity = $request->has('quantity') ? ['quantity' => $request->validated('quantity') ?: null] : [];
+
         $item = $product === null
-            ? $shoppingList->items()->create(['label' => $request->validated('label'), 'is_manual' => true])
+            ? $shoppingList->items()->create(['label' => $request->validated('label'), 'is_manual' => true, ...$quantity])
             : $shoppingList->items()->updateOrCreate(
                 ['product_id' => $product->id, 'is_manual' => true],
-                ['checked_at' => null, 'checked_by' => null, 'skipped_at' => null, 'substitute_product_id' => null, 'substitute_label' => null],
+                ['checked_at' => null, 'checked_by' => null, 'skipped_at' => null, 'substitute_product_id' => null, 'substitute_label' => null, ...$quantity],
             );
 
         return new ShoppingListItemResource($item->refresh()->load(self::RELATIONS));
     }
 
     /**
-     * Settle a position or open it again, or rename a manual one. Checking
+     * Settle a position or open it again, or rename a manual one or say
+     * how much to buy of it. Checking
      * it off states it was bought, with a substitute that something else
      * was bought in its place, and skipping it that it is not bought at
      * all. A position that is opened again forgets its substitute.
@@ -47,6 +51,10 @@ class ShoppingListItemController extends Controller
     {
         if ($request->has('label') && $item->is_manual) {
             $item->label = $request->validated('label');
+        }
+
+        if ($request->has('quantity') && $item->is_manual) {
+            $item->quantity = $request->validated('quantity') ?: null;
         }
 
         if ($request->has('checked')) {

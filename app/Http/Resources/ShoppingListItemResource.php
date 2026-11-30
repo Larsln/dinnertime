@@ -22,6 +22,7 @@ class ShoppingListItemResource extends JsonResource
         return [
             'id' => $this->id,
             'label' => $this->label,
+            'quantity' => $this->quantity,
             'is_manual' => $this->is_manual,
             'needed_amount' => $this->needed_amount,
             'purchase_amount' => $this->purchase_amount,

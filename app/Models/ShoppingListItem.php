@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?list<array{unit_id: ?int, quantity: float}> $extra_amounts
  * @property ?list<array<string, mixed>> $variants Amounts of the products bought as this one, shaped like the position's own.
  * @property ?array<int, float> $stocked_amounts Amounts given back to the pantry for skipped meals, keyed by product id.
+ * @property ?string $quantity How much to buy of a position added by hand, in the household's own words.
  * @property ?CarbonImmutable $checked_at
  * @property ?CarbonImmutable $skipped_at
  */
@@ -31,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'shopping_list_id',
     'product_id',
     'label',
+    'quantity',
     'is_manual',
     'needed_amount',
     'purchase_amount',

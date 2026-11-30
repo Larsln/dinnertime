@@ -332,6 +332,7 @@ export interface ShoppingVariant extends ShoppingAmounts {
 export interface ShoppingListItem extends ShoppingAmounts {
     id: number;
     label: string | null;
+    quantity: string | null;
     is_manual: boolean;
     is_approximate: boolean;
     variants: ShoppingVariant[];

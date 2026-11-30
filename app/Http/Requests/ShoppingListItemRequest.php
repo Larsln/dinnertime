@@ -19,6 +19,7 @@ class ShoppingListItemRequest extends FormRequest
     {
         return [
             'label' => [$this->isMethod('POST') ? 'required_without:product_id' : 'sometimes', 'string', 'max:255'],
+            'quantity' => ['sometimes', 'nullable', 'string', 'max:50'],
             'product_id' => ['sometimes', 'integer', Rule::exists('products', 'id')],
             'checked' => ['sometimes', 'boolean'],
             'skipped' => ['sometimes', 'boolean'],

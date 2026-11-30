@@ -477,8 +477,8 @@ Without `expires_on` the expiry follows from the product's shelf life.
 | GET | `/shopping-lists/current` | | ShoppingList of the latest period; `404` if none |
 | GET | `/shopping-lists/{id}` | | ShoppingList |
 | POST | `/shopping-lists/{id}/stock-leftovers` | | ShoppingList; `409` when done before |
-| POST | `/shopping-lists/{id}/items` | `label` or `product_id` | Manual Item, `201`. A label that names a product is linked to it. A product added by hand before is answered with its Item, unchecked, `200` |
-| PATCH | `/shopping-list-items/{id}` | `checked: bool`, `skipped: bool`, `substitute_product_id` or `substitute_label`, `label` | Item |
+| POST | `/shopping-lists/{id}/items` | `label` or `product_id`, `quantity` | Manual Item, `201`. A label that names a product is linked to it. A product added by hand before is answered with its Item, unchecked, `200` |
+| PATCH | `/shopping-list-items/{id}` | `checked: bool`, `skipped: bool`, `substitute_product_id` or `substitute_label`, `label`, `quantity` | Item |
 | DELETE | `/shopping-list-items/{id}` | | `204` |
 
 - **ShoppingList:** `{id, starts_on, ends_on, leftovers_stocked_at,
@@ -489,11 +489,14 @@ Without `expires_on` the expiry follows from the product's shelf life.
   period need that is not bought, because the pantry covers it or because
   it is a confirmed pantry staple. Staples carry no amounts. Ordered by
   name and written whenever the list is created or refreshed.
-- **Item:** `{id, label, is_manual, needed_amount, purchase_amount,
+- **Item:** `{id, label, quantity, is_manual, needed_amount, purchase_amount,
   packages: [{package_id, label, amount, count}], leftover_amount,
   wasted_amount, uses: [{date, recipe_id, title, amount}], is_approximate,
   extra_amounts: [{quantity, unit_code}], variants: [Variant], checked_at,
   skipped_at, substitute: {product_id, name}|null, product: Product|null}`
+  `quantity` is how much to buy of a manual item in the household's own
+  words, such as "3" or "500 g", at most 50 characters. It is shown as
+  written and counts for nothing; other items ignore it.
 - **Variant:** `{product_id, name, base_unit, needed_amount,
   purchase_amount, packages, leftover_amount, wasted_amount, uses,
   extra_amounts}`: what a product bought as the item's product needs,

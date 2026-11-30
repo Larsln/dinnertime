@@ -283,7 +283,7 @@ const messages: typeof de = {
             'Moves the expected leftovers of this week into the pantry, replacing the stock of the affected products.',
         stocked: 'Leftovers moved to the pantry',
         add: 'Add',
-        addPlaceholder: 'Search a product or type anything',
+        addPlaceholder: 'Search a product or type, e.g. “3 apples”',
         addText: 'Add “{name}”',
         empty: 'No shopping list yet',
         emptyHint: 'The list is built from the meal plan.',
@@ -301,6 +301,9 @@ const messages: typeof de = {
         reopen: 'Open again',
         substitute: 'Bought a substitute …',
         substituted: 'instead: {name}',
+        quantity: 'Amount',
+        quantityPlaceholder: 'e.g. 3 or 500 g',
+        setQuantity: 'Change amount',
         substituteTitle: 'Bought a substitute',
         substituteDescription:
             'What did you buy instead of “{name}”? The position counts as done, and “{name}” is not added to the pantry.',

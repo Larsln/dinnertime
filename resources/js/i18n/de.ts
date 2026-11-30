@@ -292,7 +292,7 @@ export default {
             'Übernimmt die erwarteten Reste dieser Woche in den Vorrat und ersetzt dort die Bestände der betroffenen Produkte.',
         stocked: 'Reste in den Vorrat übernommen',
         add: 'Hinzufügen',
-        addPlaceholder: 'Produkt suchen oder etwas eintragen',
+        addPlaceholder: 'Produkt suchen oder eintragen, z. B. „3 Äpfel“',
         addText: '„{name}“ hinzufügen',
         empty: 'Noch keine Einkaufsliste',
         emptyHint: 'Die Liste entsteht aus dem Wochenplan.',
@@ -310,6 +310,9 @@ export default {
         reopen: 'Wieder öffnen',
         substitute: 'Ersatz gekauft …',
         substituted: 'statt dessen: {name}',
+        quantity: 'Menge',
+        quantityPlaceholder: 'z. B. 3 oder 500 g',
+        setQuantity: 'Menge ändern',
         substituteTitle: 'Ersatz gekauft',
         substituteDescription:
             'Was hast du statt „{name}“ gekauft? Die Position gilt als erledigt, „{name}“ kommt nicht in den Vorrat.',

@@ -159,6 +159,25 @@ class ShoppingListTest extends TestCase
         $this->createList()->assertJsonPath('data.items.0.is_approximate', true);
     }
 
+    public function test_a_manual_position_says_how_much_to_buy(): void
+    {
+        $milk = $this->product('Milch', [1000]);
+        $list = $this->createList()->json('data');
+        $items = "/api/v1/shopping-lists/{$list['id']}/items";
+
+        $soap = $this->postJson($items, ['label' => 'Spülmittel', 'quantity' => '2 Flaschen'])
+            ->assertCreated()
+            ->assertJsonPath('data.quantity', '2 Flaschen')
+            ->json('data');
+        $this->postJson($items, ['product_id' => $milk->id, 'quantity' => '3'])->assertCreated()->assertJsonPath('data.quantity', '3');
+        $this->postJson($items, ['product_id' => $milk->id])->assertOk()->assertJsonPath('data.quantity', '3');
+        $this->postJson($items, ['label' => 'Kerzen'])->assertCreated()->assertJsonPath('data.quantity', null);
+
+        $this->patchJson("/api/v1/shopping-list-items/{$soap['id']}", ['quantity' => '1'])->assertOk()->assertJsonPath('data.quantity', '1');
+        $this->patchJson("/api/v1/shopping-list-items/{$soap['id']}", ['quantity' => ''])->assertOk()->assertJsonPath('data.quantity', null);
+        $this->patchJson("/api/v1/shopping-list-items/{$soap['id']}", ['quantity' => str_repeat('9', 51)])->assertUnprocessable();
+    }
+
     public function test_a_refresh_keeps_manual_and_checked_positions(): void
     {
         $rice = $this->product('Reis', [500]);

@@ -10,13 +10,14 @@ import {
     ContextMenuTrigger,
     Primitive,
 } from 'reka-ui';
-import { Ban, Check, Repeat, Trash2, Undo2 } from 'lucide-vue-next';
+import { Ban, Check, Hash, Repeat, Trash2, Undo2 } from 'lucide-vue-next';
 import { shoppingApi } from '@/api/planning';
 import type { ShoppingListItem } from '@/api/types';
 import { useShoppingAmounts } from '@/composables/useShoppingAmounts';
 import { useStores } from '@/composables/useStores';
 import { useToasts } from '@/composables/useToasts';
 import ProductIcon from '@/components/ProductIcon.vue';
+import ShoppingQuantityDialog from '@/components/ShoppingQuantityDialog.vue';
 import ShoppingSubstituteDialog from '@/components/ShoppingSubstituteDialog.vue';
 import ShoppingTileInfo from '@/components/ShoppingTileInfo.vue';
 
@@ -26,7 +27,9 @@ import ShoppingTileInfo from '@/components/ShoppingTileInfo.vue';
  * sees the nuance and decides what to take. Tapping it checks the product
  * off or brings it back. A long press or right click tells what exactly
  * to buy of each, which recipes need it and what remains, and offers to
- * skip the position or to note what was bought in its place.
+ * skip the position or to note what was bought in its place. A position
+ * added by hand shows how much to buy as it was written down, and its
+ * menu changes that.
  */
 const props = defineProps<{ item: ShoppingListItem }>();
 
@@ -40,6 +43,7 @@ const { showError } = useToasts();
 const queryClient = useQueryClient();
 
 const isSubstituting = ref(false);
+const isSettingQuantity = ref(false);
 const isChecked = computed(() => props.item.checked_at !== null);
 const isSkipped = computed(() => props.item.skipped_at !== null);
 const isSettled = computed(() => isChecked.value || isSkipped.value);
@@ -59,14 +63,20 @@ const hasOwnAmounts = computed(
 );
 
 /**
- * The amount in as few characters as possible, for the tile. Without an
- * amount of its own, the tile names its variants with theirs instead.
+ * The amount in as few characters as possible, for the tile: what was
+ * written down for a position added by hand, else what the plan needs.
+ * Without an amount of its own, the tile names its variants with theirs
+ * instead.
  */
-const shortAmount = computed(() =>
-    hasOwnAmounts.value
+const shortAmount = computed(() => {
+    if (props.item.is_manual && props.item.quantity) {
+        return props.item.quantity;
+    }
+
+    return hasOwnAmounts.value
         ? short(props.item, baseUnit.value)
-        : props.item.variants.map((variant) => short(variant, variant.base_unit)).join(' + '),
-);
+        : props.item.variants.map((variant) => short(variant, variant.base_unit)).join(' + ');
+});
 
 const variantNames = computed(() => props.item.variants.map((variant) => variant.name).join(', '));
 
@@ -181,6 +191,13 @@ const remove = useMutation({
                         </template>
                     </div>
                     <ContextMenuItem
+                        v-if="item.is_manual && !isSettled"
+                        :class="MENU_ITEM_CLASS"
+                        @select="isSettingQuantity = true"
+                    >
+                        <Hash class="size-4" />{{ t('shopping.setQuantity') }}
+                    </ContextMenuItem>
+                    <ContextMenuItem
                         v-if="item.is_manual"
                         class="mt-1 flex cursor-pointer items-center gap-2 rounded-field px-2 py-1.5 text-danger-deep outline-none data-[highlighted]:bg-danger-soft"
                         @select="remove.mutate()"
@@ -191,5 +208,11 @@ const remove = useMutation({
             </ContextMenuPortal>
         </ContextMenuRoot>
         <ShoppingSubstituteDialog v-model:open="isSubstituting" :item="item" :name="name" />
+        <ShoppingQuantityDialog
+            v-if="item.is_manual"
+            v-model:open="isSettingQuantity"
+            :item="item"
+            :name="name"
+        />
     </li>
 </template>

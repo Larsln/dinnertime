@@ -268,6 +268,16 @@ export interface HomemadeOption {
 /**
  * Why a meal goes with the rest of the plan.
  */
+/**
+ * An ingredient of a meal that no longer keeps when the meal is moved to
+ * a later day, with the last day it keeps.
+ */
+export interface SpoiledProduct {
+    product_id: number;
+    name: string;
+    expires_on: string;
+}
+
 export type PlanReason =
     | { type: 'shares'; products: string[]; with: { title: string; date: string }[] }
     | { type: 'pantry'; products: string[] }

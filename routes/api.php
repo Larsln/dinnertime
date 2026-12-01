@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\MealPlanController;
 use App\Http\Controllers\Api\V1\MealPlanReasonController;
 use App\Http\Controllers\Api\V1\MealPlanShiftController;
 use App\Http\Controllers\Api\V1\MealPlanSkipController;
+use App\Http\Controllers\Api\V1\MealPlanSpoilageController;
 use App\Http\Controllers\Api\V1\MealSideController;
 use App\Http\Controllers\Api\V1\PantryController;
 use App\Http\Controllers\Api\V1\PortionFeedbackController;
@@ -99,6 +100,7 @@ Route::prefix('v1')->group(function () {
         Route::post('meal-plan/{entry}/homemade', [HomemadePartController::class, 'store']);
         Route::post('meal-plan/{entry}/sides', [MealSideController::class, 'store']);
         Route::post('meal-plan/{entry}/skip', MealPlanSkipController::class);
+        Route::get('meal-plan/{entry}/spoilage', MealPlanSpoilageController::class);
         Route::post('meal-plan/suggest', [MealPlanController::class, 'suggest']);
         Route::post('meal-plan/batch', [MealPlanController::class, 'storeBatch']);
         Route::post('meal-plan/shift', MealPlanShiftController::class);

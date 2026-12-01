@@ -365,6 +365,7 @@ or `import`.
 | POST | `/meal-plan/shift` | `from`, `days` (−14 to 14, not 0) | The Entries that moved: all not cooked from that day on |
 | GET | `/meal-plan/reasons` | `?from=&to=` | `{data: [{entry_id, reasons: [Reason]}]}` for the entries of the period |
 | POST | `/meal-plan/{id}/skip` | | `204`; drops a meal that is not cooked after all with its sides and parts and puts what was bought for it into the pantry; `422` for a side or a cooked meal |
+| GET | `/meal-plan/{id}/spoilage` | `?date=` | `{data: [{product_id, name, expires_on}]}`: what the meal, its sides and its parts use that no longer keeps when the meal is cooked on that day, the earliest first. Counts stock with a day it expires on or was opened on, and packages bought for the meal that another meal opens earlier. Changes nothing; clients show it as a hint before moving a meal |
 | POST | `/meal-plan/suggest` | PlanRequest | List of Suggestion plus `meta.candidate_count`; nothing is saved |
 | POST | `/meal-plan/batch` | `entries: [{date, meal, recipe_id, servings, side_recipe_ids?}]` | The Entries of the dishes that were added, `201`; their sides are added with them |
 

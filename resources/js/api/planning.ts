@@ -8,6 +8,7 @@ import type {
     PortionVerdict,
     ShoppingList,
     ShoppingListItem,
+    SpoiledProduct,
 } from './types';
 
 export interface Period {
@@ -52,6 +53,8 @@ export const mealPlanApi = {
         data(api.put<{ data: MealPlanEntry }>(`/meal-plan/${id}/portion-feedback`, { verdict })),
     remove: (id: number) => api.delete(`/meal-plan/${id}`),
     skip: (id: number) => api.post<void>(`/meal-plan/${id}/skip`),
+    spoilage: (id: number, date: string) =>
+        data(api.get<{ data: SpoiledProduct[] }>(`/meal-plan/${id}/spoilage`, { date })),
     shift: (from: string, days: number) =>
         data(api.post<{ data: MealPlanEntry[] }>('/meal-plan/shift', { from, days })),
     reasons: (period: Period) =>

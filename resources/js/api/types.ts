@@ -13,7 +13,7 @@ export interface ServerInfo {
     content_locale: string;
     supported_locales: string[];
     auth_methods: ('password' | 'oidc')[];
-    oidc: { issuer: string; client_id: string } | null;
+    oidc: { issuer: string; client_id: string; name?: string | null } | null;
 }
 
 export interface User {

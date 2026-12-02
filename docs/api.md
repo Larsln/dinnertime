@@ -29,7 +29,8 @@ ISO 8601 in UTC. Amounts of a product are always given in its base unit
 | PATCH | `/auth/user` | `meal_check_time` | User; `meal_check_time` is the time of day (`HH:MM`, local to the device) from which clients ask how today's meals were, `null` to not be asked |
 
 `auth_methods` lists `password` and, if a provider is configured, `oidc`.
-`oidc` is `null` or `{issuer, client_id}`. Clients run the authorization code
+`oidc` is `null` or `{issuer, client_id, name}`; `name` is what the household
+calls its provider, shown on the sign-in button, or `null`. Clients run the authorization code
 flow with PKCE against the issuer themselves and exchange the resulting ID
 token at `/auth/oidc`. A first sign-in creates the account. If a local account
 uses the same username, the sign-in is refused with `422` on `id_token` unless

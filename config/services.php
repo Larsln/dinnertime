@@ -41,6 +41,7 @@ return [
     'oidc' => [
         'issuer' => env('OIDC_ISSUER'),
         'client_id' => env('OIDC_CLIENT_ID'),
+        'name' => env('OIDC_NAME'),
     ],
 
     // Sign-in with username and password. Turn off to allow only the

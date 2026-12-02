@@ -24,7 +24,11 @@ class ServerController extends Controller
                 'password' => config('services.password_login'),
                 'oidc' => $oidc->isConfigured(),
             ])),
-            'oidc' => $oidc->isConfigured() ? config('services.oidc') : null,
+            'oidc' => $oidc->isConfigured() ? [
+                'issuer' => config('services.oidc.issuer'),
+                'client_id' => config('services.oidc.client_id'),
+                'name' => config('services.oidc.name') ?: null,
+            ] : null,
         ]);
     }
 }

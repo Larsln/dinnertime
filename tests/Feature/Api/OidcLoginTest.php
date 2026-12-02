@@ -29,7 +29,7 @@ class OidcLoginTest extends TestCase
         $this->key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
         $details = openssl_pkey_get_details($this->key)['rsa'];
 
-        config(['services.oidc' => ['issuer' => self::ISSUER, 'client_id' => self::CLIENT_ID]]);
+        config(['services.oidc' => ['issuer' => self::ISSUER, 'client_id' => self::CLIENT_ID, 'name' => 'Hausausweis']]);
         Http::preventStrayRequests();
         Http::fake([
             'idp.test/application/o/dinnertime/.well-known/openid-configuration' => Http::response([
@@ -52,7 +52,8 @@ class OidcLoginTest extends TestCase
         $this->getJson('/api/v1/server')
             ->assertJsonPath('auth_methods', ['password', 'oidc'])
             ->assertJsonPath('oidc.issuer', self::ISSUER)
-            ->assertJsonPath('oidc.client_id', self::CLIENT_ID);
+            ->assertJsonPath('oidc.client_id', self::CLIENT_ID)
+            ->assertJsonPath('oidc.name', 'Hausausweis');
     }
 
     public function test_a_valid_token_creates_the_user_and_signs_in(): void

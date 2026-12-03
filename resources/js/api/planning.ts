@@ -2,6 +2,7 @@ import { api, data } from './client';
 import type { SuggestBody, Suggestion } from '@/lib/planWizard';
 import type {
     MealPlanEntry,
+    MealRest,
     MealType,
     PantryItem,
     PlanReason,
@@ -42,9 +43,13 @@ export const mealPlanApi = {
         data(api.post<{ data: MealPlanEntry }>('/meal-plan', entry)),
     update: (
         id: number,
-        changes: { date?: string; meal?: MealType; recipe_id?: number; cooked?: boolean } & Partial<
-            Servings & Eaters
-        > &
+        changes: {
+            date?: string;
+            meal?: MealType;
+            recipe_id?: number;
+            cooked?: boolean;
+            used_up_product_ids?: number[];
+        } & Partial<Servings & Eaters> &
             Homemade,
     ) => data(api.patch<{ data: MealPlanEntry }>(`/meal-plan/${id}`, changes)),
     addSide: (id: number, recipeId: number) =>
@@ -53,6 +58,7 @@ export const mealPlanApi = {
         data(api.put<{ data: MealPlanEntry }>(`/meal-plan/${id}/portion-feedback`, { verdict })),
     remove: (id: number) => api.delete(`/meal-plan/${id}`),
     skip: (id: number) => api.post<void>(`/meal-plan/${id}/skip`),
+    rests: (id: number) => data(api.get<{ data: MealRest[] }>(`/meal-plan/${id}/rests`)),
     spoilage: (id: number, date: string) =>
         data(api.get<{ data: SpoiledProduct[] }>(`/meal-plan/${id}/spoilage`, { date })),
     shift: (from: string, days: number) =>
@@ -88,8 +94,8 @@ export const pantryApi = {
 export const shoppingApi = {
     current: () => data(api.get<{ data: ShoppingList }>('/shopping-lists/current')),
     sync: (period: Period) => data(api.post<{ data: ShoppingList }>('/shopping-lists', period)),
-    stockLeftovers: (id: number) =>
-        data(api.post<{ data: ShoppingList }>(`/shopping-lists/${id}/stock-leftovers`)),
+    reportMissing: (id: number, productId: number) =>
+        data(api.post<{ data: ShoppingList }>(`/shopping-lists/${id}/missing`, { product_id: productId })),
     addItem: (
         listId: number,
         entry: ({ label: string } | { product_id: number }) & { quantity?: string | null },

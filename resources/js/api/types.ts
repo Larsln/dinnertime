@@ -269,6 +269,17 @@ export interface HomemadeOption {
  * Why a meal goes with the rest of the plan.
  */
 /**
+ * What cooking a meal leaves in an opened package that nothing planned
+ * uses, in the base unit of the product.
+ */
+export interface MealRest {
+    product_id: number;
+    name: string;
+    base_unit: BaseUnit;
+    amount: number;
+}
+
+/**
  * An ingredient of a meal that no longer keeps when the meal is moved to
  * a later day, with the last day it keeps.
  */

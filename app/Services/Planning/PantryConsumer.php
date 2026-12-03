@@ -14,7 +14,7 @@ use Illuminate\Support\Collection;
  * The amounts are those of the recipe for the portions cooked. Stock
  * that expires first goes first, a generic ingredient takes any of its
  * kinds, and staples are not counted. A package that is not used up
- * counts as opened from that day. What was taken is remembered with the
+ * counts as opened from the day of the meal. What was taken is remembered with the
  * entry, so that it can be put back exactly.
  */
 class PantryConsumer
@@ -57,7 +57,7 @@ class PantryConsumer
             $taken = [];
 
             foreach ($this->forecaster->amountsOf($meal) as [$product, $amount]) {
-                array_push($taken, ...$this->take($this->stock->servingNeedFor($product), $amount));
+                array_push($taken, ...$this->take($this->stock->servingNeedFor($product), $amount, $entry->date));
             }
         }
 
@@ -113,7 +113,7 @@ class PantryConsumer
      * @param  Collection<int, PantryItem>  $lots
      * @return list<array<string, mixed>>
      */
-    private function take(Collection $lots, float $amount): array
+    private function take(Collection $lots, float $amount, CarbonImmutable $day): array
     {
         $taken = [];
 
@@ -130,7 +130,7 @@ class PantryConsumer
             if ($lot->amount - $part <= self::EPSILON) {
                 $lot->delete();
             } else {
-                $lot->update(['amount' => $lot->amount - $part, ...$this->opening($lot)]);
+                $lot->update(['amount' => $lot->amount - $part, ...$this->opening($lot, $day)]);
             }
         }
 
@@ -155,21 +155,21 @@ class PantryConsumer
     }
 
     /**
-     * The dates of a package that is opened today; nothing for one that
-     * was open before.
+     * The dates of a package that is opened on the day of a meal; nothing
+     * for one that was open before. The day of the meal is the household's
+     * own day, which the clock of the server need not share.
      *
      * @return array<string, CarbonImmutable>
      */
-    private function opening(PantryItem $lot): array
+    private function opening(PantryItem $lot, CarbonImmutable $day): array
     {
         if ($lot->opened_on !== null) {
             return [];
         }
 
-        $today = CarbonImmutable::today();
         $shelfLife = $lot->product->shelf_life_opened_days;
-        $expiresOn = $shelfLife === null ? $lot->expires_on : $today->addDays($shelfLife)->min($lot->expires_on ?? $today->addDays($shelfLife));
+        $expiresOn = $shelfLife === null ? $lot->expires_on : $day->addDays($shelfLife)->min($lot->expires_on ?? $day->addDays($shelfLife));
 
-        return array_filter(['opened_on' => $today, 'expires_on' => $expiresOn]);
+        return array_filter(['opened_on' => $day, 'expires_on' => $expiresOn]);
     }
 }

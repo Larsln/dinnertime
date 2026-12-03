@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { Info, PackageCheck, RefreshCw } from 'lucide-vue-next';
+import { Info, RefreshCw } from 'lucide-vue-next';
 import { ApiError } from '@/api/client';
 import { shoppingApi } from '@/api/planning';
 import type { ShoppingListItem } from '@/api/types';
@@ -15,7 +15,6 @@ import ShoppingMealsDialog from '@/components/ShoppingMealsDialog.vue';
 import ShoppingStockedNote from '@/components/ShoppingStockedNote.vue';
 import ShoppingTile from '@/components/ShoppingTile.vue';
 import AppButton from '@/components/ui/AppButton.vue';
-import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 
@@ -29,7 +28,7 @@ const GRID_CLASS = 'grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-7 lg:grid
 
 const { t, locale } = useI18n();
 const queryClient = useQueryClient();
-const { showError, showSuccess } = useToasts();
+const { showError } = useToasts();
 const { showsStockedNeeds } = useHouseholdSettings();
 
 const list = useQuery({
@@ -44,7 +43,6 @@ const list = useQuery({
         }),
 });
 
-const isStocking = ref(false);
 const isShowingMeals = ref(false);
 
 function isSettled(item: ShoppingListItem): boolean {
@@ -94,16 +92,6 @@ const addManual = useMutation({
     onSuccess: refresh,
     onError: showError,
 });
-
-const stock = useMutation({
-    mutationFn: () => shoppingApi.stockLeftovers(list.data.value?.id ?? 0),
-    onSuccess: () => {
-        refresh();
-        queryClient.invalidateQueries({ queryKey: ['pantry'] });
-        showSuccess(t('shopping.stocked'));
-    },
-    onError: showError,
-});
 </script>
 
 <template>
@@ -118,9 +106,6 @@ const stock = useMutation({
             <AppButton :disabled="sync.isPending.value" @click="sync.mutate()"
                 ><RefreshCw class="size-4" />{{ t('shopping.refresh') }}</AppButton
             >
-            <AppButton v-if="list.data.value.leftovers_stocked_at === null" @click="isStocking = true">
-                <PackageCheck class="size-4" />{{ t('shopping.stockLeftovers') }}
-            </AppButton>
         </PageHeader>
 
         <ShoppingAddField
@@ -144,6 +129,7 @@ const stock = useMutation({
 
         <ShoppingStockedNote
             v-if="showsStockedNeeds && list.data.value.in_stock.length > 0"
+            :list-id="list.data.value.id"
             :needs="list.data.value.in_stock"
         />
 
@@ -157,14 +143,6 @@ const stock = useMutation({
         </section>
 
         <ShoppingMealsDialog v-model:open="isShowingMeals" :list="list.data.value" />
-        <ConfirmDialog
-            v-model:open="isStocking"
-            :title="t('shopping.stockLeftovers')"
-            :description="t('shopping.stockDescription')"
-            :confirm-label="t('shopping.stockLeftovers')"
-            :cancel-label="t('common.cancel')"
-            @confirm="stock.mutate()"
-        />
     </template>
 
     <template v-else-if="!list.isPending.value">

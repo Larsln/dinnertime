@@ -485,8 +485,8 @@ Skipped Items, substitutes and manual Items stock nothing. Marking a meal as
 cooked takes the amounts of its recipe for the portions cooked out of the
 pantry, stock that expires first going first; a generic ingredient takes any
 of its kinds, staples and ingredients without an amount in the base unit are
-not counted, and a package that is not used up counts as opened that day and
-expires after the product's shelf life. `used_up_product_ids`, sent with
+not counted, and a package that is not used up counts as opened on the day of
+the meal and expires after the product's shelf life. `used_up_product_ids`, sent with
 `cooked: true`, removes what is left of the opened packages of those
 products the meal used. Marking the meal as not cooked puts everything back.
 A meal more than three days back leaves the stock alone. Lists still running

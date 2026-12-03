@@ -42,7 +42,7 @@ class MealRests
             ->whereKey($meal->id)
             ->orWhere('parent_id', $meal->id)
             ->get();
-        $planned = $this->plannedProducts($entries->modelKeys());
+        $planned = $this->plannedProducts($entries->modelKeys(), $meal->date);
         $rests = [];
 
         foreach ($this->amounts($entries) as [$product, $amount]) {
@@ -89,19 +89,18 @@ class MealRests
     }
 
     /**
-     * Ids of the products other meals not cooked yet use in the coming
-     * days.
+     * Ids of the products other meals not cooked yet use in the days
+     * from a day on.
      *
      * @param  list<int>  $except  Entries that do not count.
      * @return Collection<int, int>
      */
-    private function plannedProducts(array $except): Collection
+    private function plannedProducts(array $except, CarbonImmutable $day): Collection
     {
-        $today = CarbonImmutable::today();
         $recipes = MealPlanEntry::query()
             ->whereNull('cooked_at')
             ->whereKeyNot($except)
-            ->whereBetween('date', [$today, $today->addDays(self::PLANNED_DAYS)])
+            ->whereBetween('date', [$day, $day->addDays(self::PLANNED_DAYS)])
             ->select('recipe_id');
 
         return RecipeIngredient::query()->whereIn('recipe_id', $recipes)->whereNotNull('product_id')->pluck('product_id');

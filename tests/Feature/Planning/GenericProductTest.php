@@ -69,11 +69,10 @@ class GenericProductTest extends TestCase
         $this->patchJson("/api/v1/shopping-list-items/{$itemId}", ['checked' => true, 'bought_product_id' => $this->red->id])
             ->assertOk()
             ->assertJsonPath('data.bought.name', 'Rote Zwiebel');
-        $this->postJson("/api/v1/shopping-lists/{$list['id']}/stock-leftovers")->assertOk();
 
         $stock = PantryItem::sole();
         $this->assertSame($this->red->id, $stock->product_id);
-        $this->assertSame(3.0, $stock->amount);
+        $this->assertSame(5.0, $stock->amount);
     }
 
     public function test_only_a_kind_of_the_position_can_be_taken_and_opening_it_again_forgets_the_kind(): void
@@ -104,10 +103,10 @@ class GenericProductTest extends TestCase
     public function test_what_remains_of_a_kind_at_home_stays_that_kind(): void
     {
         PantryItem::create(['product_id' => $this->shallot->id, 'amount' => 3]);
-        $this->plan('2026-11-16', $this->recipe('Suppe', [[$this->onion, 2]]));
-        $listId = $this->postJson('/api/v1/shopping-lists', ['from' => '2026-11-16', 'to' => '2026-11-22'])->json('data.id');
+        $this->travelTo('2026-11-16');
+        $soup = $this->plan('2026-11-16', $this->recipe('Suppe', [[$this->onion, 2]]));
 
-        $this->postJson("/api/v1/shopping-lists/{$listId}/stock-leftovers")->assertOk();
+        $this->patchJson("/api/v1/meal-plan/{$soup->id}", ['cooked' => true])->assertOk();
 
         $stock = PantryItem::sole();
         $this->assertSame($this->shallot->id, $stock->product_id);

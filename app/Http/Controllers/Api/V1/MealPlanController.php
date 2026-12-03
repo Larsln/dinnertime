@@ -14,6 +14,7 @@ use App\Models\Recipe;
 use App\Services\Homemade\HomemadeParts;
 use App\Services\HouseholdSettings;
 use App\Services\Planning\MealPlanGenerator;
+use App\Services\Planning\PantryConsumer;
 use App\Services\Planning\ShoppingListRefresher;
 use App\Services\Portions\PortionPlanner;
 use App\Services\Sides\MealSides;
@@ -75,7 +76,7 @@ class MealPlanController extends Controller
      * own.
      * Shopping lists covering the old or the new day follow.
      */
-    public function update(MealPlanEntryRequest $request, MealPlanEntry $entry, ShoppingListRefresher $lists, PortionPlanner $portions, MealSides $sides): MealPlanEntryResource
+    public function update(MealPlanEntryRequest $request, MealPlanEntry $entry, ShoppingListRefresher $lists, PortionPlanner $portions, MealSides $sides, PantryConsumer $consumer): MealPlanEntryResource
     {
         $previousDate = $entry->date;
         $entry->fill($request->safe()->except(self::NOT_FILLED));
@@ -96,7 +97,7 @@ class MealPlanController extends Controller
             $entry->fill(['parent_id' => null, 'makes_product_id' => null]);
         }
 
-        $changesShopping = $request->has('homemade_recipe_ids') || $entry->isDirty(['date', 'recipe_id', 'servings', 'portions', 'eaters', 'guests']);
+        $changesShopping = $request->has('homemade_recipe_ids') || $entry->isDirty(['date', 'recipe_id', 'servings', 'portions', 'eaters', 'guests', 'cooked_at']);
         $changesDish = $entry->parent_id === null && $entry->isDirty('recipe_id');
         $sides->follow($entry);
         $this->parts->follow($entry);
@@ -105,6 +106,10 @@ class MealPlanController extends Controller
             $entry->save();
             $this->makeParts($entry, $request->homemadeRecipeIds(), $changesDish);
         });
+
+        if ($entry->cooked_at !== null && $request->filled('used_up_product_ids')) {
+            $consumer->useUp($entry, array_map(intval(...), $request->validated('used_up_product_ids')));
+        }
 
         if ($changesShopping) {
             $lists->afterChangesOn([$previousDate, $entry->date]);

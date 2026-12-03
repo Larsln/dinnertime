@@ -358,15 +358,16 @@ or `import`.
 |---|---|---|---|
 | GET | `/meal-plan` | `?from=&to=` | List of Entry |
 | POST | `/meal-plan` | `date`, `meal`, `recipe_id`, either `servings` (optional, default from the household settings) or `eater_ids: [user id]` with `guests`, and optionally `homemade_recipe_ids: [recipe id]` | Entry, `201` |
-| PATCH | `/meal-plan/{id}` | any of the above, `cooked: bool` | Entry; moves, swaps or resizes it |
+| PATCH | `/meal-plan/{id}` | any of the above, `cooked: bool`, `used_up_product_ids` | Entry; moves, swaps or resizes it |
 | DELETE | `/meal-plan/{id}` | | `204` |
 | POST | `/meal-plan/{id}/homemade` | `recipe_id` | The part as an Entry, `201`; `422` when the recipe yields nothing the dish uses |
 | POST | `/meal-plan/{id}/sides` | `recipe_id` | The side as an Entry, `201`; `422` when the dish is not served with sides of that kind or the entry is a side itself |
 | PUT | `/meal-plan/{id}/portion-feedback` | `verdict`: `too_small`, `right`, `too_big` or `null` | Entry |
 | POST | `/meal-plan/shift` | `from`, `days` (−14 to 14, not 0) | The Entries that moved: all not cooked from that day on |
 | GET | `/meal-plan/reasons` | `?from=&to=` | `{data: [{entry_id, reasons: [Reason]}]}` for the entries of the period |
-| POST | `/meal-plan/{id}/skip` | | `204`; drops a meal that is not cooked after all with its sides and parts and puts what was bought for it into the pantry; `422` for a side or a cooked meal |
+| POST | `/meal-plan/{id}/skip` | | `204`; drops a meal that is not cooked after all with its sides and parts; what was bought for it stays in the pantry; `422` for a side or a cooked meal |
 | GET | `/meal-plan/{id}/spoilage` | `?date=` | `{data: [{product_id, name, expires_on}]}`: what the meal, its sides and its parts use that no longer keeps when the meal is cooked on that day, the earliest first. Counts stock with a day it expires on or was opened on, and packages bought for the meal that another meal opens earlier. Changes nothing; clients show it as a hint before moving a meal |
+| GET | `/meal-plan/{id}/rests` | | `{data: [{product_id, name, base_unit, amount}]}`: what cooking the meal, its sides and its parts now leaves in opened packages of products that spoil once opened and that no meal of the next 14 days uses. Empty for a cooked meal. Changes nothing; clients ask which of them were used up |
 | POST | `/meal-plan/suggest` | PlanRequest | List of Suggestion plus `meta.candidate_count`; nothing is saved |
 | POST | `/meal-plan/batch` | `entries: [{date, meal, recipe_id, servings, side_recipe_ids?}]` | The Entries of the dishes that were added, `201`; their sides are added with them |
 
@@ -476,6 +477,20 @@ the number of recipes that were eligible.
 | DELETE | `/pantry/{id}` | | `204` |
 
 **PantryItem:** `{id, amount, opened_on, expires_on, product: Product}`.
+
+The pantry follows what happens. Checking an Item of a shopping list off
+puts what it bought into the pantry as unopened stock, under the kind that
+was taken of a generic product; opening the Item again takes it back.
+Skipped Items, substitutes and manual Items stock nothing. Marking a meal as
+cooked takes the amounts of its recipe for the portions cooked out of the
+pantry, stock that expires first going first; a generic ingredient takes any
+of its kinds, staples and ingredients without an amount in the base unit are
+not counted, and a package that is not used up counts as opened that day and
+expires after the product's shelf life. `used_up_product_ids`, sent with
+`cooked: true`, removes what is left of the opened packages of those
+products the meal used. Marking the meal as not cooked puts everything back.
+A meal more than three days back leaves the stock alone. Lists still running
+are refreshed after every change of the pantry.
 Without `expires_on` the expiry follows from the product's shelf life.
 
 ## Shopping lists
@@ -485,7 +500,8 @@ Without `expires_on` the expiry follows from the product's shelf life.
 | POST | `/shopping-lists` | `from`, `to` | ShoppingList; `201` when created, `200` when refreshed |
 | GET | `/shopping-lists/current` | | ShoppingList of the latest period; `404` if none |
 | GET | `/shopping-lists/{id}` | | ShoppingList |
-| POST | `/shopping-lists/{id}/stock-leftovers` | | ShoppingList; `409` when done before |
+| POST | `/shopping-lists/{id}/missing` | `product_id` | ShoppingList, refreshed. States that a product the list counts on is not at home: its stock is emptied, that of its kinds included, so that it is bought. A staple is put on the list as a manual Item instead |
+| POST | `/shopping-lists/{id}/stock-leftovers` | | ShoppingList, unchanged. Kept for clients from before the pantry followed purchases and cooking |
 | POST | `/shopping-lists/{id}/items` | `label` or `product_id`, `quantity` | Manual Item, `201`. A label that names a product is linked to it. A product added by hand before is answered with its Item, unchecked, `200` |
 | PATCH | `/shopping-list-items/{id}` | `checked: bool`, `skipped: bool`, `substitute_product_id` or `substitute_label`, `bought_product_id`, `label`, `quantity` | Item |
 | DELETE | `/shopping-list-items/{id}` | | `204` |
@@ -521,8 +537,10 @@ it. `is_approximate` marks amounts based on unconfirmed conversions.
 into the base unit, to be bought in addition, for example 3 pieces. Items
 without a product are manual entries or ingredient lines without a product.
 Refreshing a list changes only what has not been bought: manual and
-checked items stay as they are, and what checked items bought counts as
-stock, so a refresh adds an item for what is missing beyond them.
+checked items stay as they are. What a checked item bought is in the
+pantry, and meals that were cooked need nothing any more, so a refresh adds
+an item only for what is missing beyond that. `leftovers_stocked_at` is set
+on lists from before and never again; such a list stays as it is.
 
 An item is settled by checking it off or by skipping it. `skipped` states
 that it is not bought at all, for example because the ingredient is left

@@ -9,8 +9,10 @@ use App\Models\Product;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListItem;
 use App\Services\Catalog\ProductResolver;
+use App\Services\Planning\PurchaseStocker;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class ShoppingListItemController extends Controller
 {
@@ -47,9 +49,10 @@ class ShoppingListItemController extends Controller
      * was bought in its place, and skipping it that it is not bought at
      * all. A position for a generic product is checked off with the kind
      * that was taken. A position that is opened again forgets its
-     * substitute and its kind.
+     * substitute and its kind. What a checked position bought goes into
+     * the pantry, and leaves it when the position is opened again.
      */
-    public function update(ShoppingListItemRequest $request, ShoppingListItem $item, ProductResolver $products): ShoppingListItemResource
+    public function update(ShoppingListItemRequest $request, ShoppingListItem $item, ProductResolver $products, PurchaseStocker $stocker): ShoppingListItemResource
     {
         if ($request->has('label') && $item->is_manual) {
             $item->label = $request->validated('label');
@@ -86,7 +89,15 @@ class ShoppingListItemController extends Controller
             $item->bought_product_id = null;
         }
 
-        $item->save();
+        $settlesAnew = $item->isDirty(['checked_at', 'skipped_at', 'substitute_product_id', 'substitute_label', 'bought_product_id']);
+
+        DB::transaction(function () use ($item, $settlesAnew, $stocker) {
+            $item->save();
+
+            if ($settlesAnew) {
+                $stocker->follow($item);
+            }
+        });
 
         return new ShoppingListItemResource($item->load(self::RELATIONS));
     }

@@ -40,21 +40,43 @@ class ShoppingForecaster
     }
 
     /**
-     * Forecast the meals planned between two days against the current pantry
-     * and what has been bought for them already.
-     *
-     * @param  array<int, float>  $bought  Amounts in the base unit keyed by product id.
+     * Forecast the meals planned between two days that are not cooked yet
+     * against the pantry. What was bought is in the pantry, and what was
+     * cooked has left it.
      */
-    public function forecastPeriod(CarbonImmutable $from, CarbonImmutable $to, array $bought = []): ShoppingForecast
+    public function forecastPeriod(CarbonImmutable $from, CarbonImmutable $to): ShoppingForecast
     {
         $meals = PlannedMeal::fromEntries(MealPlanEntry::query()
             ->with(array_map(fn (string $relation) => "recipe.{$relation}", self::RECIPE_RELATIONS))
             ->whereBetween('date', [$from, $to])
+            ->whereNull('cooked_at')
             ->get());
 
-        $purchases = collect($bought)->map(fn (float $amount, int $productId) => new PantryItem(['product_id' => $productId, 'amount' => $amount]));
+        return $this->forecast($meals, PantryItem::all());
+    }
 
-        return $this->forecast($meals, PantryItem::all()->concat($purchases->values()));
+    /**
+     * Amounts a meal uses of the products that are counted in the pantry,
+     * each product once. Staples, what is made at home for the meal and
+     * lines without an amount in the base unit are left out.
+     *
+     * @return list<array{0: Product, 1: float}>
+     */
+    public function amountsOf(PlannedMeal $meal): array
+    {
+        $scale = $meal->recipe->servings ? $meal->servings / $meal->recipe->servings : 1;
+        $amounts = [];
+
+        foreach ($this->linesOf($meal->recipe) as ['product' => $product, 'amount' => $amount]) {
+            $isCounted = $product !== null && $amount !== null && ! $product->isStaple()
+                && array_intersect([$product->id, $product->buy_as_id], $meal->homemade) === [];
+
+            if ($isCounted) {
+                $amounts[$product->id] = [$product, ($amounts[$product->id][1] ?? 0) + $amount->amount * $scale];
+            }
+        }
+
+        return array_values($amounts);
     }
 
     /**

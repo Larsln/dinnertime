@@ -30,6 +30,8 @@ class MealPlanEntryRequest extends FormRequest
             'recipe_id' => [$presence, 'integer', 'exists:recipes,id'],
             'servings' => ['sometimes', 'integer', 'between:1,50'],
             'cooked' => ['sometimes', 'boolean'],
+            'used_up_product_ids' => ['sometimes', 'array', 'max:50'],
+            'used_up_product_ids.*' => ['integer', 'distinct'],
             'eater_ids' => ['sometimes', 'array', 'max:50'],
             'eater_ids.*' => ['integer', 'distinct', 'exists:users,id'],
             'homemade_recipe_ids' => ['sometimes', 'array', 'max:20'],

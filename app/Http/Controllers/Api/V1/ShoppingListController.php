@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PeriodRequest;
 use App\Http\Resources\ShoppingListResource;
+use App\Models\PantryItem;
+use App\Models\Product;
 use App\Models\ShoppingList;
-use App\Services\Planning\LeftoverStocker;
+use App\Services\Planning\PantryStock;
 use App\Services\Planning\ShoppingListSynchronizer;
+use Illuminate\Http\Request;
 
 class ShoppingListController extends Controller
 {
@@ -42,14 +45,31 @@ class ShoppingListController extends Controller
     }
 
     /**
-     * Move what remains after the period into the pantry. Allowed once.
+     * Answer clients that still move leftovers into the pantry by hand.
+     * Purchases reach the pantry when they are checked off and leave it
+     * when a meal is cooked, so nothing is left to do here.
      */
-    public function stockLeftovers(ShoppingList $shoppingList, LeftoverStocker $stocker): ShoppingListResource
+    public function stockLeftovers(ShoppingList $shoppingList): ShoppingListResource
     {
-        abort_if($shoppingList->leftovers_stocked_at !== null, 409, __('messages.leftovers_already_stocked'));
-
-        $stocker->stock($shoppingList);
-
         return new ShoppingListResource($shoppingList->load(self::ITEM_RELATIONS));
+    }
+
+    /**
+     * Note that a product the list counts on is not at home after all.
+     * Its stock is emptied, that of its kinds included, and the list is
+     * refreshed, so that it is bought. A staple, which is never counted,
+     * is put on the list by hand instead.
+     */
+    public function missing(Request $request, ShoppingList $shoppingList, ShoppingListSynchronizer $synchronizer, PantryStock $stock): ShoppingListResource
+    {
+        $product = Product::findOrFail($request->validate(['product_id' => ['required', 'integer']])['product_id']);
+
+        if ($product->isStaple()) {
+            $shoppingList->items()->updateOrCreate(['product_id' => $product->id, 'is_manual' => true], ['checked_at' => null, 'checked_by' => null, 'skipped_at' => null]);
+        } else {
+            PantryItem::query()->whereIn('product_id', [$product->id, ...$stock->kindsOf($product)])->get()->each->delete();
+        }
+
+        return new ShoppingListResource($synchronizer->sync($shoppingList->starts_on, $shoppingList->ends_on)->load(self::ITEM_RELATIONS));
     }
 }

@@ -14,8 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property float $amount
  * @property ?CarbonImmutable $opened_on
  * @property ?CarbonImmutable $expires_on
+ * @property ?int $shopping_list_item_id Position of a shopping list that bought the amount.
  */
-#[Fillable(['product_id', 'amount', 'opened_on', 'expires_on'])]
+#[Fillable(['product_id', 'amount', 'opened_on', 'expires_on', 'shopping_list_item_id'])]
 class PantryItem extends Model
 {
     use BroadcastsChanges;

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\MealType;
 use App\Models\Concerns\BroadcastsChanges;
+use App\Services\Planning\PantryConsumer;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property MealType $meal
  * @property ?list<array{user_id: int, factor: float}> $eaters
  * @property ?float $portions
+ * @property ?list<array<string, mixed>> $consumed What the meal took out of the pantry when it was cooked.
  */
 #[Fillable(['date', 'meal', 'recipe_id', 'servings', 'cooked_at', 'eaters', 'guests', 'portions', 'parent_id', 'makes_product_id'])]
 class MealPlanEntry extends Model
@@ -33,6 +35,18 @@ class MealPlanEntry extends Model
     public static function broadcastArea(): string
     {
         return 'plan';
+    }
+
+    /**
+     * Let the pantry follow whenever a meal is marked as cooked or not.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (self $entry) {
+            if ($entry->wasChanged('cooked_at')) {
+                app(PantryConsumer::class)->follow($entry);
+            }
+        });
     }
 
     /**
@@ -48,6 +62,7 @@ class MealPlanEntry extends Model
             'cooked_at' => 'immutable_datetime',
             'eaters' => 'array',
             'portions' => 'float',
+            'consumed' => 'array',
         ];
     }
 

@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\ImportController;
 use App\Http\Controllers\Api\V1\ImportSettingsController;
 use App\Http\Controllers\Api\V1\MealPlanController;
 use App\Http\Controllers\Api\V1\MealPlanReasonController;
+use App\Http\Controllers\Api\V1\MealPlanRestController;
 use App\Http\Controllers\Api\V1\MealPlanShiftController;
 use App\Http\Controllers\Api\V1\MealPlanSkipController;
 use App\Http\Controllers\Api\V1\MealPlanSpoilageController;
@@ -101,6 +102,7 @@ Route::prefix('v1')->group(function () {
         Route::post('meal-plan/{entry}/sides', [MealSideController::class, 'store']);
         Route::post('meal-plan/{entry}/skip', MealPlanSkipController::class);
         Route::get('meal-plan/{entry}/spoilage', MealPlanSpoilageController::class);
+        Route::get('meal-plan/{entry}/rests', MealPlanRestController::class);
         Route::post('meal-plan/suggest', [MealPlanController::class, 'suggest']);
         Route::post('meal-plan/batch', [MealPlanController::class, 'storeBatch']);
         Route::post('meal-plan/shift', MealPlanShiftController::class);
@@ -115,6 +117,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('shopping-lists/current', [ShoppingListController::class, 'current']);
         Route::post('shopping-lists/{shoppingList}/stock-leftovers', [ShoppingListController::class, 'stockLeftovers']);
+        Route::post('shopping-lists/{shoppingList}/missing', [ShoppingListController::class, 'missing']);
         Route::apiResource('shopping-lists', ShoppingListController::class)
             ->parameters(['shopping-lists' => 'shoppingList'])
             ->only(['store', 'show']);

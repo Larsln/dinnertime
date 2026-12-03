@@ -279,15 +279,15 @@ class ShoppingListTest extends TestCase
         $this->assertSame([], $this->productNames($listId));
     }
 
-    public function test_a_list_whose_leftovers_were_stocked_stays_as_it_is(): void
+    public function test_clients_that_still_stock_leftovers_by_hand_change_nothing(): void
     {
         $rice = $this->product('Reis', [500]);
         $this->plan('2026-11-16', $this->recipe('Curry', [[$rice, 150, 'gram']]));
         $listId = $this->createList()->json('data.id');
-        $this->postJson("/api/v1/shopping-lists/{$listId}/stock-leftovers")->assertOk();
 
-        $this->postJson('/api/v1/meal-plan', $this->entry('2026-11-17', $this->recipe('Suppe', [[$this->product('Sahne', [200]), 100, 'gram']])))->assertCreated();
+        $this->postJson("/api/v1/shopping-lists/{$listId}/stock-leftovers")->assertOk()->assertJsonPath('data.leftovers_stocked_at', null);
 
+        $this->assertSame(0, PantryItem::count());
         $this->assertSame(['Reis'], $this->productNames($listId));
     }
 
@@ -346,23 +346,74 @@ class ShoppingListTest extends TestCase
         $this->createList()->assertJsonPath('data.items.0.packages.0.label', '')->assertJsonPath('data.items.0.packages.0.amount', 1000);
     }
 
-    public function test_it_moves_leftovers_to_the_pantry_once(): void
+    public function test_checking_a_position_off_stocks_the_purchase_and_opening_it_takes_it_back(): void
     {
-        $cream = $this->product('Sahne', [200], ['shelf_life_opened_days' => 4]);
-        $this->plan('2026-11-16', $this->recipe('Lasagne', [[$cream, 150, 'gram']]));
-        PantryItem::create(['product_id' => $cream->id, 'amount' => 20]);
-        $listId = $this->createList()->json('data.id');
+        $cream = $this->product('Sahne', [200]);
+        $this->plan('2026-11-16', $this->recipe('Lasagne', [[$cream, 350, 'gram']]));
+        $item = $this->createList()->json('data.items.0');
 
-        $this->postJson("/api/v1/shopping-lists/{$listId}/stock-leftovers")->assertOk();
+        $this->patchJson("/api/v1/shopping-list-items/{$item['id']}", ['checked' => true])->assertOk();
+
+        $this->assertSame(400.0, PantryItem::sole()->amount);
+        $this->assertNull(PantryItem::sole()->opened_on);
+        $this->createList()->assertJsonCount(1, 'data.items')->assertJsonCount(0, 'data.in_stock');
+
+        $this->patchJson("/api/v1/shopping-list-items/{$item['id']}", ['checked' => false])->assertOk();
+
+        $this->assertSame(0, PantryItem::count());
+    }
+
+    public function test_cooking_takes_the_ingredients_out_of_the_pantry_and_opens_what_remains(): void
+    {
+        $this->travelTo('2026-11-16');
+        $cream = $this->product('Sahne', [200], ['shelf_life_opened_days' => 4]);
+        $lasagne = $this->plan('2026-11-16', $this->recipe('Lasagne', [[$cream, 150, 'gram']]));
+        PantryItem::create(['product_id' => $cream->id, 'amount' => 20]);
+        $item = $this->createList()->json('data.items.0');
+        $this->patchJson("/api/v1/shopping-list-items/{$item['id']}", ['checked' => true])->assertOk();
+
+        $this->patchJson("/api/v1/meal-plan/{$lasagne->id}", ['cooked' => true])->assertOk();
 
         $stock = PantryItem::sole();
         $this->assertSame(70.0, $stock->amount);
         $this->assertSame('2026-11-16', $stock->opened_on->toDateString());
         $this->assertSame('2026-11-20', $stock->expires_on->toDateString());
-        $this->postJson("/api/v1/shopping-lists/{$listId}/stock-leftovers")->assertConflict();
+        $this->createList()->assertJsonCount(1, 'data.items');
+
+        $this->patchJson("/api/v1/meal-plan/{$lasagne->id}", ['cooked' => false])->assertOk();
+
+        $this->assertEquals([20, 200], PantryItem::orderBy('amount')->pluck('amount')->all());
+        $this->assertSame(0, PantryItem::whereNotNull('opened_on')->count());
     }
 
-    public function test_a_skipped_meal_gives_what_was_bought_for_it_to_the_pantry(): void
+    public function test_cooking_with_less_at_home_than_the_recipe_asks_for_empties_the_stock(): void
+    {
+        $this->travelTo('2026-11-16');
+        $rice = $this->product('Reis', [500]);
+        $salt = $this->product('Salz', [500], ['is_pantry_staple' => true]);
+        $curry = $this->plan('2026-11-16', $this->recipe('Curry', [[$rice, 150, 'gram'], [$salt, 5, 'gram']]));
+        PantryItem::create(['product_id' => $rice->id, 'amount' => 100]);
+        $kept = PantryItem::create(['product_id' => $salt->id, 'amount' => 300]);
+
+        $this->patchJson("/api/v1/meal-plan/{$curry->id}", ['cooked' => true])->assertOk();
+
+        $this->assertSame([$kept->id], PantryItem::pluck('id')->all());
+        $this->assertSame(300.0, $kept->fresh()->amount);
+    }
+
+    public function test_a_meal_cooked_long_ago_leaves_the_stock_alone(): void
+    {
+        $this->travelTo('2026-11-30');
+        $rice = $this->product('Reis', [500]);
+        $curry = $this->plan('2026-11-16', $this->recipe('Curry', [[$rice, 150, 'gram']]));
+        PantryItem::create(['product_id' => $rice->id, 'amount' => 500]);
+
+        $this->patchJson("/api/v1/meal-plan/{$curry->id}", ['cooked' => true])->assertOk();
+
+        $this->assertSame(500.0, PantryItem::sole()->amount);
+    }
+
+    public function test_what_was_bought_for_a_skipped_meal_stays_in_the_pantry(): void
     {
         $rice = $this->product('Reis', [500]);
         $cream = $this->product('Sahne', [200]);
@@ -378,14 +429,10 @@ class ShoppingListTest extends TestCase
         $this->postJson("/api/v1/meal-plan/{$curry->id}/skip")->assertNoContent();
 
         $this->assertModelMissing($curry);
-        $this->assertSame(150.0, PantryItem::where('product_id', $rice->id)->sole()->amount);
+        $this->assertSame(500.0, PantryItem::where('product_id', $rice->id)->sole()->amount);
         $this->assertSame(200.0, PantryItem::where('product_id', $cream->id)->sole()->amount);
         $this->assertFalse(PantryItem::where('product_id', $beans->id)->exists());
         $this->assertSame(['Reis', 'Sahne'], $this->productNames($list['id']));
-
-        $this->postJson("/api/v1/shopping-lists/{$list['id']}/stock-leftovers")->assertOk();
-        $this->assertSame(300.0, (float) PantryItem::where('product_id', $rice->id)->sum('amount'));
-        $this->assertSame(200.0, (float) PantryItem::where('product_id', $cream->id)->sum('amount'));
     }
 
     public function test_a_side_or_a_cooked_meal_cannot_be_skipped(): void
@@ -412,9 +459,7 @@ class ShoppingListTest extends TestCase
         $this->plan('2026-11-17', $this->recipe('Pfanne', [[$rice, 400, 'gram']]));
 
         $this->createList()->assertJsonCount(2, 'data.items');
-        $this->postJson("/api/v1/shopping-lists/{$list['id']}/stock-leftovers")->assertOk();
-        $this->assertSame(20.0, PantryItem::where('product_id', $rice->id)->sole()->amount);
-        $this->assertSame(100.0, PantryItem::where('product_id', $cream->id)->sole()->amount);
+        $this->assertSame(20.0, PantryItem::sole()->amount);
     }
 
     public function test_a_skipped_position_can_be_opened_again(): void
@@ -444,7 +489,6 @@ class ShoppingListTest extends TestCase
         $this->plan('2026-11-17', $this->recipe('Quesadilla', [[$tortilla, 300, 'gram']]));
 
         $this->createList()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.substitute.name', 'Wraps');
-        $this->postJson("/api/v1/shopping-lists/{$list['id']}/stock-leftovers")->assertOk();
         $this->assertSame(0, PantryItem::count());
     }
 

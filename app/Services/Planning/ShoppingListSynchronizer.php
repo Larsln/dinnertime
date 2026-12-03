@@ -11,9 +11,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Creates or refreshes the shopping list of a period from the meal plan.
  *
- * Only what is still open changes. Checked positions stay as they are and
- * count as stock, so a refresh adds a position for what is missing beyond
- * them. Skipped positions and those replaced by a substitute stay too, add
+ * Only what is still open changes. Checked positions stay as they are;
+ * what they bought is in the pantry, so a refresh adds a position only
+ * for what is missing beyond that. Meals that were cooked need nothing
+ * any more. Skipped positions and those replaced by a substitute stay too, add
  * nothing to the stock and keep their product off the list. Manual
  * positions survive a refresh. An open
  * position keeps its record, so changes clients made to it offline still
@@ -35,7 +36,7 @@ class ShoppingListSynchronizer
             [$settled, $open] = $list->items()->where('is_manual', false)->get()
                 ->partition(fn (ShoppingListItem $item) => $item->isSettled());
             [$checked, $dropped] = $settled->partition(fn (ShoppingListItem $item) => $item->isBought());
-            $forecast = $this->forecaster->forecastPeriod($from, $to, $this->boughtAmounts($checked));
+            $forecast = $this->forecaster->forecastPeriod($from, $to);
             $bought = $this->boughtProducts($checked);
             $kept = [];
 
@@ -84,59 +85,16 @@ class ShoppingListSynchronizer
     }
 
     /**
-     * Amounts that checked positions bought, keyed by product id, less
-     * what they gave back to the pantry for skipped meals.
+     * Ids of the products checked positions answer for: their own, their
+     * variants and the kind that was taken of a generic one.
      *
-     * @param  Collection<int, ShoppingListItem>  $checked
-     * @return array<int, float>
-     */
-    public function boughtAmounts(Collection $checked): array
-    {
-        $amounts = [];
-
-        foreach ($this->purchases($checked) as [$productId, $amount]) {
-            $amounts[$productId] = ($amounts[$productId] ?? 0) + $amount;
-        }
-
-        foreach ($checked as $item) {
-            foreach ($item->stocked_amounts ?? [] as $productId => $amount) {
-                $amounts[$productId] = ($amounts[$productId] ?? 0) - $amount;
-            }
-        }
-
-        return array_filter($amounts, fn (float $amount) => $amount > 0);
-    }
-
-    /**
      * @param  Collection<int, ShoppingListItem>  $checked
      * @return array<int, true>
      */
     private function boughtProducts(Collection $checked): array
     {
-        return array_fill_keys(array_column($this->purchases($checked), 0), true);
-    }
+        $ids = $checked->flatMap(fn (ShoppingListItem $item) => [...$item->productIds(), $item->bought_product_id])->filter();
 
-    /**
-     * Product and amount of everything checked positions bought, their
-     * variants included. A generic position counts as the kind that was
-     * taken, and still answers for the generic product itself.
-     *
-     * @param  Collection<int, ShoppingListItem>  $checked
-     * @return list<array{0: int, 1: float}>
-     */
-    private function purchases(Collection $checked): array
-    {
-        $purchases = [];
-
-        foreach ($checked->whereNotNull('product_id') as $item) {
-            $purchases[] = [$item->bought_product_id ?? $item->product_id, (float) $item->purchase_amount];
-            $purchases[] = [$item->product_id, 0.0];
-
-            foreach ($item->variants ?? [] as $variant) {
-                $purchases[] = [$variant['product_id'], (float) ($variant['purchase_amount'] ?? 0)];
-            }
-        }
-
-        return $purchases;
+        return array_fill_keys($ids->all(), true);
     }
 }

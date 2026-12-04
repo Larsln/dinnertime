@@ -8,6 +8,7 @@ import type {
     PantryRests,
     PlanReason,
     PortionVerdict,
+    Product,
     ShoppingList,
     ShoppingListItem,
     SpoiledProduct,
@@ -87,7 +88,8 @@ export const pantryApi = {
     rests: () => data(api.get<{ data: PantryRests }>('/pantry/rests')),
     create: (item: { product_id: number; amount: number; opened_on?: string | null }) =>
         data(api.post<{ data: PantryItem }>('/pantry', item)),
-    update: (id: number, changes: { amount: number }) =>
+    staples: () => data(api.get<{ data: Product[] }>('/pantry/staples')),
+    update: (id: number, changes: { amount?: number; expires_on?: string | null }) =>
         data(api.patch<{ data: PantryItem }>(`/pantry/${id}`, changes)),
     remove: (id: number) => api.delete(`/pantry/${id}`),
 };

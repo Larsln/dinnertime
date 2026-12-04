@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { Plus, Trash2 } from 'lucide-vue-next';
@@ -9,7 +9,9 @@ import { useAmounts } from '@/composables/useAmounts';
 import { useToasts } from '@/composables/useToasts';
 import { daysUntil, toIsoDate } from '@/lib/dates';
 import { formatDay } from '@/lib/format';
+import PantryExpiredPanel from '@/components/PantryExpiredPanel.vue';
 import PantryRestsPanel from '@/components/PantryRestsPanel.vue';
+import PantryStaplesPanel from '@/components/PantryStaplesPanel.vue';
 import ProductPicker from '@/components/ProductPicker.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import DateField from '@/components/ui/DateField.vue';
@@ -20,7 +22,9 @@ import PageHeader from '@/components/ui/PageHeader.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 
 /**
- * Opened leftovers and other stock, soonest expiry first.
+ * What is at home: stock whose day has passed is asked about first, then
+ * leftovers with dishes that use them, all other stock by expiry, and the
+ * staples that are counted roughly.
  */
 const SOON_DAYS = 2;
 
@@ -30,6 +34,11 @@ const { showError } = useToasts();
 const queryClient = useQueryClient();
 
 const items = useQuery({ queryKey: ['pantry'], queryFn: pantryApi.list });
+
+const expired = computed(() =>
+    (items.data.value ?? []).filter((item) => item.expires_on !== null && daysUntil(item.expires_on) < 0),
+);
+const kept = computed(() => (items.data.value ?? []).filter((item) => !expired.value.includes(item)));
 
 const isAdding = ref(false);
 const product = ref<Product | null>(null);
@@ -76,13 +85,11 @@ const remove = useMutation({
         >
     </PageHeader>
 
+    <PantryExpiredPanel :items="expired" />
     <PantryRestsPanel />
 
-    <ul
-        v-if="items.data.value?.length"
-        class="divide-y divide-line rounded-card border border-line bg-surface"
-    >
-        <li v-for="item in items.data.value" :key="item.id" class="flex items-center gap-3 px-4 py-3">
+    <ul v-if="kept.length" class="divide-y divide-line rounded-card border border-line bg-surface">
+        <li v-for="item in kept" :key="item.id" class="flex items-center gap-3 px-4 py-3">
             <div class="min-w-0 flex-1">
                 <p class="truncate font-medium">{{ item.product.name }}</p>
                 <p class="text-sm text-ink-muted">{{ amount(item.amount, item.product.base_unit) }}</p>
@@ -100,7 +107,12 @@ const remove = useMutation({
             </AppButton>
         </li>
     </ul>
-    <EmptyState v-else-if="!items.isPending.value" :title="t('pantry.empty')" :hint="t('pantry.emptyHint')" />
+    <EmptyState
+        v-else-if="!items.isPending.value && expired.length === 0"
+        :title="t('pantry.empty')"
+        :hint="t('pantry.emptyHint')"
+    />
+    <PantryStaplesPanel />
 
     <DialogPanel v-model:open="isAdding" :title="t('pantry.add')" :close-label="t('common.close')">
         <ProductPicker v-model="product" :label="t('products.product')" creatable />

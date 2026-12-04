@@ -100,6 +100,11 @@ export interface ProductOffer {
     price: number | null;
 }
 
+/**
+ * How much there is of a staple, which is counted roughly.
+ */
+export type StockLevel = 'there' | 'low' | 'out';
+
 export interface Product {
     id: number;
     name: string;
@@ -107,7 +112,9 @@ export interface Product {
     icon: string | null;
     base_unit: BaseUnit;
     is_pantry_staple: boolean;
+    stock_level: StockLevel;
     shelf_life_opened_days: number | null;
+    shelf_life_days: number | null;
     note: string | null;
     buy_as_id: number | null;
     buy_as?: { id: number; name: string } | null;
@@ -130,6 +137,8 @@ export interface ProductInput {
     base_unit?: BaseUnit;
     is_pantry_staple?: boolean;
     shelf_life_opened_days?: number | null;
+    shelf_life_days?: number | null;
+    stock_level?: StockLevel;
     note?: string | null;
     buy_as_id?: number | null;
     generic_id?: number | null;

@@ -59,6 +59,7 @@ const details = reactive({
     baseUnit: 'g' as BaseUnit | null,
     isPantryStaple: false,
     shelfLife: null as number | null,
+    unopenedShelfLife: null as number | null,
     note: '',
     buyAs: null as { id: number; name: string } | null,
     generic: null as { id: number; name: string } | null,
@@ -87,6 +88,7 @@ function load(product: Product): void {
         baseUnit: product.base_unit,
         isPantryStaple: product.is_pantry_staple,
         shelfLife: product.shelf_life_opened_days,
+        unopenedShelfLife: product.shelf_life_days,
         note: product.note ?? '',
         buyAs: product.buy_as ?? null,
         generic: product.generic ?? null,
@@ -174,6 +176,7 @@ const save = useMutation({
             base_unit: details.baseUnit ?? 'g',
             is_pantry_staple: details.isPantryStaple,
             shelf_life_opened_days: details.shelfLife,
+            shelf_life_days: details.unopenedShelfLife,
             note: details.note.trim() || null,
             buy_as_id: details.buyAs?.id ?? null,
             generic_id: details.generic?.id ?? null,
@@ -242,6 +245,12 @@ const remove = useMutation({
                 v-model="details.baseUnit"
                 :options="baseUnitOptions"
                 :label="t('products.baseUnit')"
+            />
+            <NumberField
+                v-model="details.unopenedShelfLife"
+                :label="t('products.shelfLifeUnopened')"
+                :min="1"
+                :placeholder="t('products.shelfLifeUnlimited')"
             />
             <NumberField
                 v-model="details.shelfLife"

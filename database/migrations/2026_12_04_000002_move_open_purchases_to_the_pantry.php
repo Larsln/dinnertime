@@ -40,7 +40,7 @@ return new class extends Migration
                 ->whereNull('consumed')
                 ->orderBy('date')
                 ->get()
-                ->each(fn (MealPlanEntry $entry) => app(PantryConsumer::class)->consume($entry));
+                ->each(fn (MealPlanEntry $entry) => app(PantryConsumer::class)->consume($entry, whenever: true));
         }
     }
 

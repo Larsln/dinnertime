@@ -28,7 +28,7 @@ use Illuminate\Validation\Rule;
 
 class MealPlanController extends Controller
 {
-    private const array NOT_FILLED = ['cooked', 'eater_ids', 'guests', 'homemade_recipe_ids'];
+    private const array NOT_FILLED = ['cooked', 'eater_ids', 'guests', 'homemade_recipe_ids', 'used'];
 
     /**
      * List the entries of a period.
@@ -107,8 +107,8 @@ class MealPlanController extends Controller
             $this->makeParts($entry, $request->homemadeRecipeIds(), $changesDish);
         });
 
-        if ($entry->cooked_at !== null && $request->filled('used_up_product_ids')) {
-            $consumer->useUp($entry, array_map(intval(...), $request->validated('used_up_product_ids')));
+        if ($entry->cooked_at !== null && $request->used() !== null) {
+            $consumer->correct($entry, $request->used());
         }
 
         if ($changesShopping) {

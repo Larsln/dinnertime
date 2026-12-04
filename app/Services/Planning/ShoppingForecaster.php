@@ -6,6 +6,7 @@ use App\Models\MealPlanEntry;
 use App\Models\PantryItem;
 use App\Models\Product;
 use App\Models\Recipe;
+use App\Models\RecipeIngredient;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use WeakMap;
@@ -27,7 +28,7 @@ class ShoppingForecaster
     /**
      * Converted ingredient lines per recipe, kept while the recipe is in use.
      *
-     * @var WeakMap<Recipe, list<array{product: ?Product, amount: ?ConvertedAmount, text: ?string, quantity: ?float, unitId: ?int}>>
+     * @var WeakMap<Recipe, list<array{ingredient: RecipeIngredient, product: ?Product, amount: ?ConvertedAmount, text: ?string, quantity: ?float, unitId: ?int}>>
      */
     private WeakMap $recipeLines;
 
@@ -60,19 +61,33 @@ class ShoppingForecaster
      * each product once. Staples, what is made at home for the meal and
      * lines without an amount in the base unit are left out.
      *
+     * The household can say what it really used of a line: another
+     * quantity in the unit of the line, which is not scaled any more and
+     * may be nothing, or everything that is at home, told as an endless
+     * amount.
+     *
+     * @param  array<int, float|true>  $used  Quantities really used, or `true` for all there is, keyed by ingredient id.
      * @return list<array{0: Product, 1: float}>
      */
-    public function amountsOf(PlannedMeal $meal): array
+    public function amountsOf(PlannedMeal $meal, array $used = []): array
     {
         $scale = $meal->recipe->servings ? $meal->servings / $meal->recipe->servings : 1;
         $amounts = [];
 
-        foreach ($this->linesOf($meal->recipe) as ['product' => $product, 'amount' => $amount]) {
-            $isCounted = $product !== null && $amount !== null && ! $product->isStaple()
-                && array_intersect([$product->id, $product->buy_as_id], $meal->homemade) === [];
+        foreach ($this->linesOf($meal->recipe) as ['product' => $product, 'amount' => $amount, 'ingredient' => $ingredient]) {
+            if ($product === null || $product->isStaple() || array_intersect([$product->id, $product->buy_as_id], $meal->homemade) !== []) {
+                continue;
+            }
 
-            if ($isCounted) {
-                $amounts[$product->id] = [$product, ($amounts[$product->id][1] ?? 0) + $amount->amount * $scale];
+            $stated = $used[$ingredient->id] ?? null;
+            $taken = match (true) {
+                $stated === true => INF,
+                $stated !== null => $this->converter->convert($ingredient->replicate()->fill(['quantity' => $stated]))?->amount,
+                default => $amount === null ? null : $amount->amount * $scale,
+            };
+
+            if ($taken !== null) {
+                $amounts[$product->id] = [$product, ($amounts[$product->id][1] ?? 0) + $taken];
             }
         }
 
@@ -143,7 +158,7 @@ class ShoppingForecaster
     /**
      * Ingredient lines of a recipe that name a product or carry a text.
      *
-     * @return list<array{product: ?Product, amount: ?ConvertedAmount, text: ?string, quantity: ?float, unitId: ?int}>
+     * @return list<array{ingredient: RecipeIngredient, product: ?Product, amount: ?ConvertedAmount, text: ?string, quantity: ?float, unitId: ?int}>
      */
     private function linesOf(Recipe $recipe): array
     {
@@ -158,6 +173,7 @@ class ShoppingForecaster
 
             if ($ingredient->product !== null || filled($text)) {
                 $lines[] = [
+                    'ingredient' => $ingredient,
                     'product' => $ingredient->product,
                     'amount' => $this->converter->convert($ingredient),
                     'text' => $text,

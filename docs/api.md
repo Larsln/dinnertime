@@ -358,7 +358,7 @@ or `import`.
 |---|---|---|---|
 | GET | `/meal-plan` | `?from=&to=` | List of Entry |
 | POST | `/meal-plan` | `date`, `meal`, `recipe_id`, either `servings` (optional, default from the household settings) or `eater_ids: [user id]` with `guests`, and optionally `homemade_recipe_ids: [recipe id]` | Entry, `201` |
-| PATCH | `/meal-plan/{id}` | any of the above, `cooked: bool`, `used_up_product_ids` | Entry; moves, swaps or resizes it |
+| PATCH | `/meal-plan/{id}` | any of the above, `cooked: bool`, `used: [{ingredient_id, quantity?, all?}]` | Entry; moves, swaps or resizes it |
 | DELETE | `/meal-plan/{id}` | | `204` |
 | POST | `/meal-plan/{id}/homemade` | `recipe_id` | The part as an Entry, `201`; `422` when the recipe yields nothing the dish uses |
 | POST | `/meal-plan/{id}/sides` | `recipe_id` | The side as an Entry, `201`; `422` when the dish is not served with sides of that kind or the entry is a side itself |
@@ -367,7 +367,6 @@ or `import`.
 | GET | `/meal-plan/reasons` | `?from=&to=` | `{data: [{entry_id, reasons: [Reason]}]}` for the entries of the period |
 | POST | `/meal-plan/{id}/skip` | | `204`; drops a meal that is not cooked after all with its sides and parts; what was bought for it stays in the pantry; `422` for a side or a cooked meal |
 | GET | `/meal-plan/{id}/spoilage` | `?date=` | `{data: [{product_id, name, expires_on}]}`: what the meal, its sides and its parts use that no longer keeps when the meal is cooked on that day, the earliest first. Counts stock with a day it expires on or was opened on, and packages bought for the meal that another meal opens earlier. Changes nothing; clients show it as a hint before moving a meal |
-| GET | `/meal-plan/{id}/rests` | | `{data: [{product_id, name, base_unit, amount}]}`: what cooking the meal, its sides and its parts now leaves in opened packages of products that spoil once opened and that no meal of the next 14 days uses. Empty for a cooked meal. Changes nothing; clients ask which of them were used up |
 | POST | `/meal-plan/suggest` | PlanRequest | List of Suggestion plus `meta.candidate_count`; nothing is saved |
 | POST | `/meal-plan/batch` | `entries: [{date, meal, recipe_id, servings, side_recipe_ids?}]` | The Entries of the dishes that were added, `201`; their sides are added with them |
 
@@ -472,6 +471,7 @@ the number of recipes that were eligible.
 | Method | Path | Body | Answer |
 |---|---|---|---|
 | GET | `/pantry` | | List of PantryItem, soonest expiry first |
+| GET | `/pantry/rests` | | `{data: {rests: [PantryItem], recipes: [{recipe: RecipeSummary, uses: [{product_id, name}], missing_count}]}}`: opened stock that spoils and that no meal of the next 14 days uses, soonest expiry first, and up to 12 dishes that use it. `uses` names the rests a dish uses, a kind counting for a recipe that asks for its generic product; `missing_count` is the number of products to buy for the household's usual servings. Dishes that use more rests come first, then those that need less |
 | POST | `/pantry` | `product_id`, `amount`, `opened_on`, `expires_on` | PantryItem, `201` |
 | PATCH | `/pantry/{id}` | any of the above | PantryItem |
 | DELETE | `/pantry/{id}` | | `204` |
@@ -486,9 +486,12 @@ cooked takes the amounts of its recipe for the portions cooked out of the
 pantry, stock that expires first going first; a generic ingredient takes any
 of its kinds, staples and ingredients without an amount in the base unit are
 not counted, and a package that is not used up counts as opened on the day of
-the meal and expires after the product's shelf life. `used_up_product_ids`, sent with
-`cooked: true`, removes what is left of the opened packages of those
-products the meal used. Marking the meal as not cooked puts everything back.
+the meal and expires after the product's shelf life. `used`, sent with `cooked: true`,
+says what the household really used of ingredient lines of the meal, its
+sides and its parts: `quantity` in the unit of the line for the portions
+cooked, `0` for a line that was left out, or `all: true` for everything of
+the product that is at home. Lines that are not named are taken as the
+recipe says. Marking the meal as not cooked puts everything back.
 A meal more than three days back leaves the stock alone. Lists still running
 are refreshed after every change of the pantry.
 Without `expires_on` the expiry follows from the product's shelf life.

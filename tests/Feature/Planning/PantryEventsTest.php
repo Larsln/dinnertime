@@ -27,40 +27,55 @@ class PantryEventsTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
     }
 
-    public function test_it_names_the_rest_of_an_opened_package_nothing_planned_uses(): void
+    public function test_cooking_takes_what_the_household_says_it_really_used(): void
     {
         $cream = $this->product('Sahne', [200], ['shelf_life_opened_days' => 4]);
         $rice = $this->product('Reis', [500]);
-        $milk = $this->product('Milch', [1000], ['shelf_life_opened_days' => 4]);
-        $curry = $this->plan('2026-11-16', $this->recipe('Curry', [[$cream, 350, 'gram'], [$rice, 150, 'gram'], [$milk, 200, 'gram']]));
-        $this->plan('2026-11-18', $this->recipe('Milchreis', [[$milk, 500, 'gram']]));
-        PantryItem::create(['product_id' => $cream->id, 'amount' => 400]);
-        PantryItem::create(['product_id' => $rice->id, 'amount' => 500]);
-        PantryItem::create(['product_id' => $milk->id, 'amount' => 1000]);
+        $beans = $this->product('Bohnen', [400]);
+        $corn = $this->product('Mais', [300]);
+        $recipe = $this->recipe('Curry', [[$cream, 350, 'gram'], [$rice, 150, 'gram'], [$beans, 200, 'gram'], [$corn, 100, 'gram']]);
+        $curry = $this->plan('2026-11-16', $recipe);
+        [$creamLine, $riceLine, $beanLine] = $recipe->ingredients->pluck('id')->all();
 
-        $this->getJson("/api/v1/meal-plan/{$curry->id}/rests")->assertOk()->assertExactJson(['data' => [
-            ['product_id' => $cream->id, 'name' => 'Sahne', 'base_unit' => 'g', 'amount' => 50],
-        ]]);
-        $this->assertSame(400.0, PantryItem::where('product_id', $cream->id)->sole()->amount);
-    }
+        foreach ([[$cream, 400], [$rice, 500], [$beans, 400], [$corn, 300]] as [$product, $amount]) {
+            PantryItem::create(['product_id' => $product->id, 'amount' => $amount]);
+        }
 
-    public function test_a_rest_that_was_used_up_leaves_the_pantry_and_comes_back_with_the_meal(): void
-    {
-        $cream = $this->product('Sahne', [200], ['shelf_life_opened_days' => 4]);
-        $rice = $this->product('Reis', [500]);
-        $curry = $this->plan('2026-11-16', $this->recipe('Curry', [[$cream, 350, 'gram'], [$rice, 150, 'gram']]));
-        PantryItem::create(['product_id' => $cream->id, 'amount' => 400]);
-        PantryItem::create(['product_id' => $rice->id, 'amount' => 500]);
-
-        $this->patchJson("/api/v1/meal-plan/{$curry->id}", ['cooked' => true, 'used_up_product_ids' => [$cream->id, $rice->id + 100]])->assertOk();
+        $this->patchJson("/api/v1/meal-plan/{$curry->id}", ['cooked' => true, 'used' => [
+            ['ingredient_id' => $creamLine, 'all' => true],
+            ['ingredient_id' => $riceLine, 'quantity' => 0.2, 'all' => false],
+            ['ingredient_id' => $beanLine, 'quantity' => 0],
+        ]])->assertOk();
 
         $this->assertFalse(PantryItem::where('product_id', $cream->id)->exists());
-        $this->assertSame(350.0, PantryItem::where('product_id', $rice->id)->sole()->amount);
+        $this->assertSame(499.8, PantryItem::where('product_id', $rice->id)->sole()->amount);
+        $this->assertSame(400.0, PantryItem::where('product_id', $beans->id)->sole()->amount);
+        $this->assertNull(PantryItem::where('product_id', $beans->id)->sole()->opened_on);
+        $this->assertSame(200.0, PantryItem::where('product_id', $corn->id)->sole()->amount);
+
+        $this->patchJson("/api/v1/meal-plan/{$curry->id}", ['cooked' => true])->assertOk();
+        $this->assertSame(499.8, PantryItem::where('product_id', $rice->id)->sole()->amount);
 
         $this->patchJson("/api/v1/meal-plan/{$curry->id}", ['cooked' => false])->assertOk();
 
         $this->assertSame(400.0, (float) PantryItem::where('product_id', $cream->id)->sum('amount'));
-        $this->assertSame(500.0, PantryItem::where('product_id', $rice->id)->sole()->amount);
+        $this->assertSame(500.0, (float) PantryItem::where('product_id', $rice->id)->sum('amount'));
+        $this->assertSame(300.0, (float) PantryItem::where('product_id', $corn->id)->sum('amount'));
+    }
+
+    public function test_what_was_really_used_counts_for_the_sides_of_a_meal_too(): void
+    {
+        $rice = $this->product('Reis', [500]);
+        $sideRecipe = $this->recipe('Reis', [[$rice, 150, 'gram']]);
+        $curry = $this->plan('2026-11-16', $this->recipe('Curry', []));
+        MealPlanEntry::create(['date' => '2026-11-16', 'meal' => MealType::Dinner, 'recipe_id' => $sideRecipe->id, 'servings' => 2, 'parent_id' => $curry->id]);
+        PantryItem::create(['product_id' => $rice->id, 'amount' => 500]);
+
+        $this->patchJson("/api/v1/meal-plan/{$curry->id}", ['cooked' => true, 'used' => [
+            ['ingredient_id' => $sideRecipe->ingredients->first()->id, 'quantity' => 300],
+        ]])->assertOk();
+
+        $this->assertSame(200.0, PantryItem::sole()->amount);
     }
 
     public function test_a_product_that_is_missing_at_home_is_put_on_the_list(): void
@@ -95,6 +110,34 @@ class PantryEventsTest extends TestCase
 
         $this->deleteJson("/api/v1/pantry/{$id}")->assertNoContent();
         $this->getJson('/api/v1/shopping-lists/current')->assertJsonCount(1, 'data.items');
+    }
+
+    public function test_it_names_opened_rests_nothing_planned_uses_and_the_dishes_that_use_them(): void
+    {
+        $cream = $this->product('Sahne', [200], ['shelf_life_opened_days' => 4]);
+        $milk = $this->product('Milch', [1000], ['shelf_life_opened_days' => 4]);
+        $rice = $this->product('Reis', [500]);
+        $beans = $this->product('Bohnen', [400]);
+        $soup = $this->recipe('Suppe', [[$cream, 50, 'gram'], [$beans, 200, 'gram']]);
+        $gratin = $this->recipe('Gratin', [[$cream, 50, 'gram'], [$rice, 100, 'gram']]);
+        $this->recipe('Bohnensalat', [[$beans, 200, 'gram']]);
+        $this->plan('2026-11-18', $this->recipe('Milchreis', [[$milk, 500, 'gram']]));
+        PantryItem::create(['product_id' => $cream->id, 'amount' => 50, 'opened_on' => '2026-11-15', 'expires_on' => '2026-11-19']);
+        PantryItem::create(['product_id' => $milk->id, 'amount' => 800, 'opened_on' => '2026-11-15', 'expires_on' => '2026-11-19']);
+        PantryItem::create(['product_id' => $rice->id, 'amount' => 300, 'opened_on' => '2026-11-15']);
+        PantryItem::create(['product_id' => $beans->id, 'amount' => 400]);
+
+        $data = $this->getJson('/api/v1/pantry/rests')->assertOk()->json('data');
+
+        $this->assertSame(['Sahne'], array_column(array_column($data['rests'], 'product'), 'name'));
+        $this->assertSame([$gratin->id, $soup->id], array_column(array_column($data['recipes'], 'recipe'), 'id'));
+        $this->assertSame([['product_id' => $cream->id, 'name' => 'Sahne']], $data['recipes'][0]['uses']);
+        $this->assertSame([0, 0], array_column($data['recipes'], 'missing_count'));
+    }
+
+    public function test_without_rests_no_dishes_are_named(): void
+    {
+        $this->getJson('/api/v1/pantry/rests')->assertOk()->assertExactJson(['data' => ['rests' => [], 'recipes' => []]]);
     }
 
     private function plan(string $date, Recipe $recipe): MealPlanEntry

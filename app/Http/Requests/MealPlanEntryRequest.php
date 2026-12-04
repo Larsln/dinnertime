@@ -30,8 +30,10 @@ class MealPlanEntryRequest extends FormRequest
             'recipe_id' => [$presence, 'integer', 'exists:recipes,id'],
             'servings' => ['sometimes', 'integer', 'between:1,50'],
             'cooked' => ['sometimes', 'boolean'],
-            'used_up_product_ids' => ['sometimes', 'array', 'max:50'],
-            'used_up_product_ids.*' => ['integer', 'distinct'],
+            'used' => ['sometimes', 'array', 'max:200'],
+            'used.*.ingredient_id' => ['required', 'integer'],
+            'used.*.quantity' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'used.*.all' => ['sometimes', 'boolean'],
             'eater_ids' => ['sometimes', 'array', 'max:50'],
             'eater_ids.*' => ['integer', 'distinct', 'exists:users,id'],
             'homemade_recipe_ids' => ['sometimes', 'array', 'max:20'],
@@ -59,5 +61,31 @@ class MealPlanEntryRequest extends FormRequest
     public function eaterIds(): ?array
     {
         return $this->has('eater_ids') ? array_map(intval(...), $this->validated('eater_ids')) : null;
+    }
+
+    /**
+     * What the household really used of ingredient lines, when the
+     * request says so: a quantity in the unit of the line, or `true` for
+     * all there is at home. Lines without either are left to the recipe.
+     *
+     * @return array<int, float|true>|null
+     */
+    public function used(): ?array
+    {
+        if (! $this->has('used')) {
+            return null;
+        }
+
+        $used = [];
+
+        foreach ($this->validated('used') as $line) {
+            if ($line['all'] ?? false) {
+                $used[(int) $line['ingredient_id']] = true;
+            } elseif (isset($line['quantity'])) {
+                $used[(int) $line['ingredient_id']] = (float) $line['quantity'];
+            }
+        }
+
+        return $used;
     }
 }

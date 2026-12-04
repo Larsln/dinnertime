@@ -11,8 +11,9 @@ use Illuminate\Support\Collection;
  * Takes what a meal uses out of the pantry when it is cooked, and puts
  * it back when it turns out not to be cooked after all.
  *
- * The amounts are those of the recipe for the portions cooked. Stock
- * that expires first goes first, a generic ingredient takes any of its
+ * The amounts are those of the recipe for the portions cooked, unless
+ * the household says what it really used. Stock that expires first goes
+ * first, a generic ingredient takes any of its
  * kinds, and staples are not counted. A package that is not used up
  * counts as opened from the day of the meal. What was taken is remembered with the
  * entry, so that it can be put back exactly.
@@ -38,51 +39,48 @@ class PantryConsumer
     public function follow(MealPlanEntry $entry): void
     {
         if ($entry->cooked_at !== null && $entry->consumed === null) {
-            $this->consume($entry, $entry->date->lt(CarbonImmutable::today()->subDays(self::RECENT_DAYS)) ? [] : null);
+            $this->consume($entry);
         } elseif ($entry->cooked_at === null && $entry->consumed !== null) {
             $this->restore($entry);
         }
     }
 
     /**
-     * Take the ingredients of a meal out of the stock.
+     * Take what a cooked meal, its sides and its parts really used
+     * instead of what their recipes say.
      *
-     * @param  ?list<array<string, mixed>>  $taken  What to note instead of taking anything.
+     * @param  array<int, float|true>  $used  Quantities really used, or `true` for all there is, keyed by ingredient id.
      */
-    public function consume(MealPlanEntry $entry, ?array $taken = null): void
+    public function correct(MealPlanEntry $meal, array $used): void
     {
-        if ($taken === null) {
+        $entries = MealPlanEntry::query()->whereKey($meal->id)->orWhere('parent_id', $meal->id)->get();
+
+        foreach ($entries->filter(fn (MealPlanEntry $entry) => $entry->cooked_at !== null) as $entry) {
+            $this->restore($entry);
+            $this->consume($entry, $used);
+        }
+    }
+
+    /**
+     * Take the ingredients of a meal out of the stock. A meal that lies
+     * further back takes nothing, which is noted all the same.
+     *
+     * @param  array<int, float|true>  $used
+     */
+    public function consume(MealPlanEntry $entry, array $used = [], bool $whenever = false): void
+    {
+        $taken = [];
+
+        if ($whenever || $entry->date->gte(CarbonImmutable::today()->subDays(self::RECENT_DAYS))) {
             $entry->loadMissing(array_map(fn (string $relation) => "recipe.{$relation}", ShoppingForecaster::RECIPE_RELATIONS));
             $meal = new PlannedMeal($entry->date, $entry->recipe, $entry->portions ?? $entry->servings, $entry->id, $entry->parts()->pluck('makes_product_id')->all());
-            $taken = [];
 
-            foreach ($this->forecaster->amountsOf($meal) as [$product, $amount]) {
+            foreach ($this->forecaster->amountsOf($meal, $used) as [$product, $amount]) {
                 array_push($taken, ...$this->take($this->stock->servingNeedFor($product), $amount, $entry->date));
             }
         }
 
         $entry->forceFill(['consumed' => $taken])->saveQuietly();
-    }
-
-    /**
-     * Remove what is left of opened packages of products a cooked meal,
-     * its sides or its parts used, for a household that used them up
-     * with it. It is noted with the meal and put back with the rest.
-     *
-     * @param  list<int>  $productIds
-     */
-    public function useUp(MealPlanEntry $meal, array $productIds): void
-    {
-        $consumed = MealPlanEntry::query()->whereKey($meal->id)->orWhere('parent_id', $meal->id)->pluck('consumed')->flatten(1);
-        $used = array_intersect($productIds, $consumed->pluck('product_id')->all());
-        $taken = $meal->consumed ?? [];
-
-        foreach (PantryItem::query()->whereIn('product_id', $used)->whereNotNull('opened_on')->get() as $lot) {
-            $taken[] = $this->note($lot, $lot->amount);
-            $lot->delete();
-        }
-
-        $meal->forceFill(['consumed' => $taken])->saveQuietly();
     }
 
     /**

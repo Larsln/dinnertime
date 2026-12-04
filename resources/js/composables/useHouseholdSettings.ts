@@ -16,7 +16,6 @@ const FALLBACK_CURRENCY = 'EUR';
 export function useHouseholdSettings(): {
     defaultServings: ComputedRef<number>;
     currency: ComputedRef<string>;
-    showsStockedNeeds: ComputedRef<boolean>;
     members: ComputedRef<HouseholdMember[]>;
 } {
     const settings = useQuery({
@@ -28,7 +27,6 @@ export function useHouseholdSettings(): {
     return {
         defaultServings: computed(() => settings.data.value?.default_servings ?? FALLBACK_SERVINGS),
         currency: computed(() => settings.data.value?.currency ?? FALLBACK_CURRENCY),
-        showsStockedNeeds: computed(() => settings.data.value?.show_stocked_needs ?? false),
         members: computed(() => settings.data.value?.members ?? []),
     };
 }

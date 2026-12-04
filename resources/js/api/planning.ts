@@ -1,10 +1,11 @@
 import { api, data } from './client';
+import type { UsedLine } from '@/lib/cookingUse';
 import type { SuggestBody, Suggestion } from '@/lib/planWizard';
 import type {
     MealPlanEntry,
-    MealRest,
     MealType,
     PantryItem,
+    PantryRests,
     PlanReason,
     PortionVerdict,
     ShoppingList,
@@ -48,7 +49,7 @@ export const mealPlanApi = {
             meal?: MealType;
             recipe_id?: number;
             cooked?: boolean;
-            used_up_product_ids?: number[];
+            used?: UsedLine[];
         } & Partial<Servings & Eaters> &
             Homemade,
     ) => data(api.patch<{ data: MealPlanEntry }>(`/meal-plan/${id}`, changes)),
@@ -58,7 +59,6 @@ export const mealPlanApi = {
         data(api.put<{ data: MealPlanEntry }>(`/meal-plan/${id}/portion-feedback`, { verdict })),
     remove: (id: number) => api.delete(`/meal-plan/${id}`),
     skip: (id: number) => api.post<void>(`/meal-plan/${id}/skip`),
-    rests: (id: number) => data(api.get<{ data: MealRest[] }>(`/meal-plan/${id}/rests`)),
     spoilage: (id: number, date: string) =>
         data(api.get<{ data: SpoiledProduct[] }>(`/meal-plan/${id}/spoilage`, { date })),
     shift: (from: string, days: number) =>
@@ -84,6 +84,7 @@ export const mealPlanApi = {
 
 export const pantryApi = {
     list: () => data(api.get<{ data: PantryItem[] }>('/pantry')),
+    rests: () => data(api.get<{ data: PantryRests }>('/pantry/rests')),
     create: (item: { product_id: number; amount: number; opened_on?: string | null }) =>
         data(api.post<{ data: PantryItem }>('/pantry', item)),
     update: (id: number, changes: { amount: number }) =>

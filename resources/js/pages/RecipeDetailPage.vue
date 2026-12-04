@@ -5,12 +5,15 @@ import { useI18n } from 'vue-i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { TabsRoot } from 'reka-ui';
 import { CalendarPlus, ExternalLink, Heart, Pencil, Play, Trash2 } from 'lucide-vue-next';
+import { mealPlanApi } from '@/api/planning';
 import { recipesApi } from '@/api/recipes';
 import type { Ingredient, Step } from '@/api/types';
 import { useToasts } from '@/composables/useToasts';
 import { toIsoDate } from '@/lib/dates';
 import { formatNumber, formatQuantity } from '@/lib/format';
 import { scaledStepSegments } from '@/lib/stepText';
+import CookingFinish from '@/components/CookingFinish.vue';
+import CookingIngredientRow from '@/components/CookingIngredientRow.vue';
 import MealPartsNav from '@/components/MealPartsNav.vue';
 import PlanEntryDialog from '@/components/PlanEntryDialog.vue';
 import { useHouseholdSettings } from '@/composables/useHouseholdSettings';
@@ -28,7 +31,9 @@ import TabItem from '@/components/ui/TabItem.vue';
  * member's rating and favorite mark. Narrow screens switch between
  * ingredients and method, wide ones show both. Opens with the household's
  * usual number of servings unless the link names another one. Opened
- * from a planned meal it leads to everything else cooked for that meal.
+ * from a planned meal it leads to everything else cooked for that meal,
+ * and until that meal is cooked its ingredients are checked off as they
+ * are used, which is what leaves the pantry in the end.
  * A video kept on the server can be watched in place.
  */
 const props = withDefaults(
@@ -51,6 +56,16 @@ const isPlanning = ref(false);
 const isDeleting = ref(false);
 const isWatching = ref(false);
 const today = toIsoDate(new Date());
+
+const mealPeriod = computed(() => ({ from: props.mealDate ?? today, to: props.mealDate ?? today }));
+const mealPlan = useQuery({
+    queryKey: ['meal-plan', mealPeriod],
+    queryFn: () => mealPlanApi.list(mealPeriod.value),
+    enabled: () => props.mealId !== undefined && props.mealDate !== undefined,
+});
+const isCooking = computed(
+    () => mealPlan.data.value?.find((entry) => entry.id === props.mealId)?.cooked_at === null,
+);
 
 watch(
     () => [recipe.data.value, props.initialServings ?? defaultServings.value] as const,
@@ -266,8 +281,18 @@ const remove = useMutation({
                         {{ section.title }}
                     </h3>
                     <ul class="divide-y divide-line rounded-tile border border-line bg-surface px-3 text-sm">
+                        <template v-if="mealId && isCooking">
+                            <CookingIngredientRow
+                                v-for="ingredient in section.ingredients"
+                                :key="ingredient.id"
+                                :meal-id="mealId"
+                                :ingredient="ingredient"
+                                :scale="scale"
+                                :remark="remarkOf(ingredient)"
+                            />
+                        </template>
                         <li
-                            v-for="ingredient in section.ingredients"
+                            v-for="ingredient in mealId && isCooking ? [] : section.ingredients"
                             :key="ingredient.id"
                             class="flex gap-3 py-2"
                         >
@@ -281,6 +306,7 @@ const remove = useMutation({
                         </li>
                     </ul>
                 </div>
+                <CookingFinish v-if="mealId && mealDate" class="mt-4" :meal-id="mealId" :date="mealDate" />
                 <template v-if="recipe.data.value.tools.length > 0">
                     <h2 class="mt-6 mb-2 text-lg font-display font-bold">{{ t('recipes.tools') }}</h2>
                     <ul class="flex flex-wrap gap-2 text-sm">

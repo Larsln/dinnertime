@@ -269,14 +269,13 @@ export interface HomemadeOption {
  * Why a meal goes with the rest of the plan.
  */
 /**
- * What cooking a meal leaves in an opened package that nothing planned
- * uses, in the base unit of the product.
+ * Opened stock that spoils with nothing planned for it, and dishes that
+ * would use it up, each with the rests it uses and the number of
+ * products still to buy for it.
  */
-export interface MealRest {
-    product_id: number;
-    name: string;
-    base_unit: BaseUnit;
-    amount: number;
+export interface PantryRests {
+    rests: PantryItem[];
+    recipes: { recipe: RecipeSummary; uses: { product_id: number; name: string }[]; missing_count: number }[];
 }
 
 /**

@@ -9,6 +9,7 @@ import { useAmounts } from '@/composables/useAmounts';
 import { useToasts } from '@/composables/useToasts';
 import { daysUntil, toIsoDate } from '@/lib/dates';
 import { formatDay } from '@/lib/format';
+import PantryRestsPanel from '@/components/PantryRestsPanel.vue';
 import ProductPicker from '@/components/ProductPicker.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import DateField from '@/components/ui/DateField.vue';
@@ -74,6 +75,8 @@ const remove = useMutation({
             ><Plus class="size-4" />{{ t('pantry.add') }}</AppButton
         >
     </PageHeader>
+
+    <PantryRestsPanel />
 
     <ul
         v-if="items.data.value?.length"

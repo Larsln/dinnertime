@@ -6,7 +6,6 @@ import { Info, RefreshCw } from 'lucide-vue-next';
 import { ApiError } from '@/api/client';
 import { shoppingApi } from '@/api/planning';
 import type { ShoppingListItem } from '@/api/types';
-import { useHouseholdSettings } from '@/composables/useHouseholdSettings';
 import { useToasts } from '@/composables/useToasts';
 import { addDays, startOfWeek, toIsoDate } from '@/lib/dates';
 import { formatDay } from '@/lib/format';
@@ -29,7 +28,6 @@ const GRID_CLASS = 'grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-7 lg:grid
 const { t, locale } = useI18n();
 const queryClient = useQueryClient();
 const { showError } = useToasts();
-const { showsStockedNeeds } = useHouseholdSettings();
 
 const list = useQuery({
     queryKey: ['shopping-list'],
@@ -128,7 +126,7 @@ const addManual = useMutation({
         </section>
 
         <ShoppingStockedNote
-            v-if="showsStockedNeeds && list.data.value.in_stock.length > 0"
+            v-if="list.data.value.in_stock.length > 0"
             :list-id="list.data.value.id"
             :needs="list.data.value.in_stock"
         />

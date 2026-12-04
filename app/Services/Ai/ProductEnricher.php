@@ -54,11 +54,13 @@ class ProductEnricher
     {
         if ($product->status === ReviewStatus::Suggested) {
             $shelfLife = $suggestion['shelf_life_opened_days'] ?? null;
+            $unopened = $suggestion['shelf_life_days'] ?? null;
 
             $product->fill([
                 'base_unit' => BaseUnit::tryFrom($suggestion['base_unit'] ?? '') ?? $product->base_unit,
                 'is_pantry_staple' => (bool) ($suggestion['is_pantry_staple'] ?? false),
                 'shelf_life_opened_days' => $shelfLife > 0 ? $shelfLife : null,
+                'shelf_life_days' => $unopened > 0 ? $unopened : null,
                 'store_section_id' => $product->store_section_id
                     ?? StoreSection::where('key', $suggestion['store_section'] ?? null)->value('id'),
             ]);

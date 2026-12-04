@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\MealPlanSpoilageController;
 use App\Http\Controllers\Api\V1\MealSideController;
 use App\Http\Controllers\Api\V1\PantryController;
 use App\Http\Controllers\Api\V1\PantryRestController;
+use App\Http\Controllers\Api\V1\PantryStapleController;
 use App\Http\Controllers\Api\V1\PortionFeedbackController;
 use App\Http\Controllers\Api\V1\ProductAliasController;
 use App\Http\Controllers\Api\V1\ProductController;
@@ -111,6 +112,7 @@ Route::prefix('v1')->group(function () {
             ->except('show');
 
         Route::get('pantry/rests', PantryRestController::class);
+        Route::get('pantry/staples', PantryStapleController::class);
         Route::apiResource('pantry', PantryController::class)
             ->parameters(['pantry' => 'item'])
             ->except('show');

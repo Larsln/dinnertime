@@ -303,13 +303,20 @@ to signed-in users; its content is never returned.
 | DELETE | `/product-aliases/{id}` | | `204` |
 
 - **Product:** `{id, name, plural_name, icon, base_unit, is_pantry_staple,
-  shelf_life_opened_days, note, buy_as_id, buy_as: {id, name}|null, generic_id,
+  stock_level, shelf_life_opened_days, shelf_life_days, note, buy_as_id, buy_as: {id, name}|null, generic_id,
   generic: {id, name}|null, status,
   enriched_at, recipe_count, store_section: StoreSection|null,
   aliases: [string], conversions: [Conversion], offers: [Offer]}`.
-  `is_pantry_staple` marks what the household always has, so it is neither
-  planned nor shopped for; a suggestion of the AI only counts once the
-  product is `confirmed`.
+  `is_pantry_staple` marks what the household does not count by amount,
+  such as salt or oil; a suggestion of the AI only counts once the product
+  is `confirmed`. A staple is counted roughly instead: `stock_level` is
+  `there`, `low` or `out`. While it is there it is neither shopped for nor
+  taken out of the pantry by cooking. A staple that is low or out gets an
+  Item without amounts on every running shopping list, whether or not a
+  meal uses it; checking that Item off sets it to `there`, opening it again
+  to `out`. `shelf_life_opened_days` is how long the product keeps once
+  opened, `shelf_life_days` how long an unopened package keeps from the day
+  it was bought; `null` for products that keep for months.
   `buy_as_id` names the product this one is bought as, such as onions for
   red onions or pickles for pickle brine: it shares that product's item on
   the shopping list, while recipes keep naming this one. It is one level
@@ -471,6 +478,7 @@ the number of recipes that were eligible.
 | Method | Path | Body | Answer |
 |---|---|---|---|
 | GET | `/pantry` | | List of PantryItem, soonest expiry first |
+| GET | `/pantry/staples` | | List of Product: the confirmed staples with their `stock_level`, those that are low or out first, then by name. The level is changed with `PATCH /products/{id}` |
 | GET | `/pantry/rests` | | `{data: {rests: [PantryItem], recipes: [{recipe: RecipeSummary, uses: [{product_id, name}], missing_count}]}}`: opened stock that spoils and that no meal of the next 14 days uses, soonest expiry first, and up to 12 dishes that use it. `uses` names the rests a dish uses, a kind counting for a recipe that asks for its generic product; `missing_count` is the number of products to buy for the household's usual servings. Dishes that use more rests come first, then those that need less |
 | POST | `/pantry` | `product_id`, `amount`, `opened_on`, `expires_on` | PantryItem, `201` |
 | PATCH | `/pantry/{id}` | any of the above | PantryItem |
@@ -479,8 +487,9 @@ the number of recipes that were eligible.
 **PantryItem:** `{id, amount, opened_on, expires_on, product: Product}`.
 
 The pantry follows what happens. Checking an Item of a shopping list off
-puts what it bought into the pantry as unopened stock, under the kind that
-was taken of a generic product; opening the Item again takes it back.
+puts what it bought into the pantry as unopened stock that expires after the
+product's `shelf_life_days`, under the kind that was taken of a generic
+product; opening the Item again takes it back.
 Skipped Items, substitutes and manual Items stock nothing. Marking a meal as
 cooked takes the amounts of its recipe for the portions cooked out of the
 pantry, stock that expires first going first; a generic ingredient takes any
@@ -503,7 +512,7 @@ Without `expires_on` the expiry follows from the product's shelf life.
 | POST | `/shopping-lists` | `from`, `to` | ShoppingList; `201` when created, `200` when refreshed |
 | GET | `/shopping-lists/current` | | ShoppingList of the latest period; `404` if none |
 | GET | `/shopping-lists/{id}` | | ShoppingList |
-| POST | `/shopping-lists/{id}/missing` | `product_id` | ShoppingList, refreshed. States that a product the list counts on is not at home: its stock is emptied, that of its kinds included, so that it is bought. A staple is put on the list as a manual Item instead |
+| POST | `/shopping-lists/{id}/missing` | `product_id` | ShoppingList, refreshed. States that a product the list counts on is not at home: its stock is emptied, that of its kinds included, so that it is bought. A staple is noted as `out` instead |
 | POST | `/shopping-lists/{id}/stock-leftovers` | | ShoppingList, unchanged. Kept for clients from before the pantry followed purchases and cooking |
 | POST | `/shopping-lists/{id}/items` | `label` or `product_id`, `quantity` | Manual Item, `201`. A label that names a product is linked to it. A product added by hand before is answered with its Item, unchecked, `200` |
 | PATCH | `/shopping-list-items/{id}` | `checked: bool`, `skipped: bool`, `substitute_product_id` or `substitute_label`, `bought_product_id`, `label`, `quantity` | Item |

@@ -2,6 +2,9 @@
 
 namespace App\Services\Planning;
 
+use App\Enums\ReviewStatus;
+use App\Enums\StockLevel;
+use App\Models\Product;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListItem;
 use Carbon\CarbonImmutable;
@@ -19,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  * positions survive a refresh. An open
  * position keeps its record, so changes clients made to it offline still
  * find it. Products bought as another one share its position. What the
- * meals need without a purchase is noted on the list itself.
+ * meals need without a purchase is noted on the list itself. A staple
+ * that runs low or is out gets a position without amounts.
  */
 class ShoppingListSynchronizer
 {
@@ -48,6 +52,13 @@ class ShoppingListSynchronizer
                 }
             }
 
+            foreach ($this->staplesToBuy() as $productId) {
+                if (! isset($bought[$productId]) && ! $dropped->contains('product_id', $productId)) {
+                    $item = $open->firstWhere('product_id', $productId) ?? $list->items()->create(['product_id' => $productId]);
+                    $kept[] = $item->id;
+                }
+            }
+
             foreach ($forecast->unresolved as $text) {
                 if (! $settled->whereNull('product_id')->contains('label', $text)) {
                     $kept[] = ($open->whereNull('product_id')->firstWhere('label', $text) ?? $list->items()->create(['label' => $text]))->id;
@@ -59,6 +70,22 @@ class ShoppingListSynchronizer
 
             return $list;
         });
+    }
+
+    /**
+     * Ids of the staples that run low or are out. They are bought whether
+     * or not a meal of the period uses them.
+     *
+     * @return list<int>
+     */
+    private function staplesToBuy(): array
+    {
+        return Product::query()
+            ->where('is_pantry_staple', true)
+            ->where('status', ReviewStatus::Confirmed)
+            ->whereIn('stock_level', [StockLevel::Low, StockLevel::Out])
+            ->pluck('id')
+            ->all();
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Planning;
 
 use App\Enums\MealType;
+use App\Enums\StockLevel;
 use App\Models\MealPlanEntry;
 use App\Models\PantryItem;
 use App\Models\Recipe;
@@ -96,7 +97,59 @@ class PantryEventsTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'data.items')
             ->assertJsonPath('data.items.1.product.name', 'Salz')
-            ->assertJsonPath('data.items.1.is_manual', true);
+            ->assertJsonPath('data.items.1.is_manual', false);
+        $this->assertSame(StockLevel::Out, $salt->refresh()->stock_level);
+    }
+
+    public function test_a_staple_that_runs_low_is_bought_until_its_position_is_checked_off(): void
+    {
+        $salt = $this->product('Salz', [500], ['is_pantry_staple' => true]);
+        $oil = $this->product('Öl', [1000], ['is_pantry_staple' => true]);
+        $this->plan('2026-11-16', $this->recipe('Curry', [[$salt, 5, 'gram'], [$oil, 10, 'gram']]));
+        $list = $this->postJson('/api/v1/shopping-lists', self::PERIOD)->assertJsonCount(0, 'data.items')->assertJsonCount(2, 'data.in_stock')->json('data');
+
+        $this->patchJson("/api/v1/products/{$salt->id}", ['stock_level' => 'low'])->assertOk()->assertJsonPath('data.stock_level', 'low');
+        $this->getJson('/api/v1/pantry/staples')->assertOk()->assertJsonPath('data.*.name', ['Salz', 'Öl']);
+
+        $item = $this->getJson('/api/v1/shopping-lists/current')
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.product.name', 'Salz')
+            ->assertJsonPath('data.items.0.purchase_amount', null)
+            ->assertJsonCount(1, 'data.in_stock')
+            ->json('data.items.0');
+
+        $this->patchJson("/api/v1/shopping-list-items/{$item['id']}", ['checked' => true])->assertOk();
+
+        $this->assertSame(StockLevel::There, $salt->refresh()->stock_level);
+        $this->assertSame(0, PantryItem::count());
+        $this->postJson('/api/v1/shopping-lists', self::PERIOD)->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $item['id']);
+
+        $this->patchJson("/api/v1/shopping-list-items/{$item['id']}", ['checked' => false])->assertOk();
+
+        $this->assertSame(StockLevel::Out, $salt->refresh()->stock_level);
+        $this->assertSame($list['id'], $this->getJson('/api/v1/shopping-lists/current')->json('data.id'));
+    }
+
+    public function test_an_unopened_purchase_keeps_for_the_shelf_life_of_its_product(): void
+    {
+        $mince = $this->product('Hackfleisch', [500], ['shelf_life_days' => 3, 'shelf_life_opened_days' => 1]);
+        $rice = $this->product('Reis', [500]);
+        $meal = $this->plan('2026-11-18', $this->recipe('Pfanne', [[$mince, 400, 'gram'], [$rice, 100, 'gram']]));
+        $items = $this->postJson('/api/v1/shopping-lists', self::PERIOD)->json('data.items');
+
+        foreach ($items as $item) {
+            $this->patchJson("/api/v1/shopping-list-items/{$item['id']}", ['checked' => true])->assertOk();
+        }
+
+        $this->assertSame('2026-11-19', PantryItem::where('product_id', $mince->id)->sole()->expires_on->toDateString());
+        $this->assertNull(PantryItem::where('product_id', $rice->id)->sole()->expires_on);
+        $this->getJson("/api/v1/meal-plan/{$meal->id}/spoilage?date=2026-11-21")->assertExactJson(['data' => [
+            ['product_id' => $mince->id, 'name' => 'Hackfleisch', 'expires_on' => '2026-11-19'],
+        ]]);
+
+        $this->patchJson("/api/v1/meal-plan/{$meal->id}", ['cooked' => true])->assertOk();
+
+        $this->assertSame('2026-11-19', PantryItem::where('product_id', $mince->id)->sole()->expires_on->toDateString());
     }
 
     public function test_a_running_list_follows_the_stock(): void

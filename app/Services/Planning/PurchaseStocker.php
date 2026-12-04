@@ -2,8 +2,11 @@
 
 namespace App\Services\Planning;
 
+use App\Enums\StockLevel;
 use App\Models\PantryItem;
+use App\Models\Product;
 use App\Models\ShoppingListItem;
+use Carbon\CarbonImmutable;
 
 /**
  * Puts what a shopping position bought into the pantry the moment it is
@@ -12,7 +15,11 @@ use App\Models\ShoppingListItem;
  * Only a position whose own product was bought counts: a skipped one
  * bought nothing, and of a substitute nobody knows the amount. A generic
  * position is stocked as the kind that was taken, and products bought as
- * the position's one are stocked under their own name.
+ * the position's one are stocked under their own name. An unopened
+ * package keeps for the shelf life of its product from that day.
+ *
+ * A staple is counted roughly: checking its position off says it is
+ * there again, and opening the position that it is out.
  */
 class PurchaseStocker
 {
@@ -23,6 +30,12 @@ class PurchaseStocker
     {
         PantryItem::query()->where('shopping_list_item_id', $item->id)->get()->each->delete();
 
+        if ($item->product?->isStaple()) {
+            $item->product->update(['stock_level' => $item->isBought() ? StockLevel::There : StockLevel::Out]);
+
+            return;
+        }
+
         if (! $item->isBought() || $item->product_id === null) {
             return;
         }
@@ -31,12 +44,16 @@ class PurchaseStocker
             ['product_id' => $item->bought_product_id ?? $item->product_id, 'purchase_amount' => $item->purchase_amount],
             ...($item->variants ?? []),
         ];
+        $shelfLives = Product::query()->whereKey(array_column($rows, 'product_id'))->pluck('shelf_life_days', 'id');
 
         foreach ($rows as $row) {
             if (($row['purchase_amount'] ?? 0) > 0) {
+                $shelfLife = $shelfLives->get($row['product_id']);
+
                 PantryItem::create([
                     'product_id' => $row['product_id'],
                     'amount' => $row['purchase_amount'],
+                    'expires_on' => $shelfLife === null ? null : CarbonImmutable::today()->addDays($shelfLife),
                     'shopping_list_item_id' => $item->id,
                 ]);
             }

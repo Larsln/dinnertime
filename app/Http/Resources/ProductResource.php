@@ -26,6 +26,8 @@ class ProductResource extends JsonResource
             'base_unit' => $this->base_unit,
             'is_pantry_staple' => $this->is_pantry_staple,
             'shelf_life_opened_days' => $this->shelf_life_opened_days,
+            'shelf_life_days' => $this->shelf_life_days,
+            'stock_level' => $this->stock_level,
             'note' => $this->note,
             'buy_as_id' => $this->buy_as_id,
             'buy_as' => $this->whenLoaded('buyAs', fn () => $this->buyAs === null ? null : ['id' => $this->buyAs->id, 'name' => $this->buyAs->name]),

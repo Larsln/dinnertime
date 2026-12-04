@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\StockLevel;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PeriodRequest;
 use App\Http\Resources\ShoppingListResource;
@@ -57,15 +58,15 @@ class ShoppingListController extends Controller
     /**
      * Note that a product the list counts on is not at home after all.
      * Its stock is emptied, that of its kinds included, and the list is
-     * refreshed, so that it is bought. A staple, which is never counted,
-     * is put on the list by hand instead.
+     * refreshed, so that it is bought. A staple, which is counted
+     * roughly, is noted as out.
      */
     public function missing(Request $request, ShoppingList $shoppingList, ShoppingListSynchronizer $synchronizer, PantryStock $stock): ShoppingListResource
     {
         $product = Product::findOrFail($request->validate(['product_id' => ['required', 'integer']])['product_id']);
 
         if ($product->isStaple()) {
-            $shoppingList->items()->updateOrCreate(['product_id' => $product->id, 'is_manual' => true], ['checked_at' => null, 'checked_by' => null, 'skipped_at' => null]);
+            $product->update(['stock_level' => StockLevel::Out]);
         } else {
             PantryItem::query()->whereIn('product_id', [$product->id, ...$stock->kindsOf($product)])->get()->each->delete();
         }

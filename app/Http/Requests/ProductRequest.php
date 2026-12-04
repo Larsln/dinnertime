@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\BaseUnit;
+use App\Enums\StockLevel;
 use App\Models\Product;
 use App\Support\ProductIcons;
 use Closure;
@@ -35,6 +36,8 @@ class ProductRequest extends FormRequest
             'base_unit' => ['sometimes', Rule::enum(BaseUnit::class)],
             'is_pantry_staple' => ['sometimes', 'boolean'],
             'shelf_life_opened_days' => ['sometimes', 'nullable', 'integer', 'between:1,3650'],
+            'shelf_life_days' => ['sometimes', 'nullable', 'integer', 'between:1,3650'],
+            'stock_level' => ['sometimes', Rule::enum(StockLevel::class)],
             'note' => ['sometimes', 'nullable', 'string', 'max:500'],
             'buy_as_id' => ['sometimes', 'nullable', 'integer', 'exists:products,id', $this->buyAsRule()],
             'generic_id' => ['sometimes', 'nullable', 'integer', 'exists:products,id', $this->genericRule()],

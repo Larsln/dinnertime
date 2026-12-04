@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BaseUnit;
 use App\Enums\ReviewStatus;
+use App\Enums\StockLevel;
 use App\Models\Concerns\BroadcastsChanges;
 use App\Services\Planning\PackageSize;
 use Carbon\CarbonImmutable;
@@ -28,7 +29,12 @@ use Illuminate\Support\Collection;
  * or pickle brine as pickles. Only one level deep: a product others are
  * bought as is not bought as something else itself.
  *
+ * A staple is counted roughly instead of by amount: it is there, runs
+ * low or is out, and is put on the shopping list unless it is there.
+ *
  * @property BaseUnit $base_unit
+ * @property StockLevel $stock_level
+ * @property ?int $shelf_life_days Days an unopened package keeps from the day it was bought.
  * @property ReviewStatus $status
  * @property ?CarbonImmutable $enriched_at
  */
@@ -40,6 +46,8 @@ use Illuminate\Support\Collection;
     'base_unit',
     'is_pantry_staple',
     'shelf_life_opened_days',
+    'shelf_life_days',
+    'stock_level',
     'note',
     'buy_as_id',
     'generic_id',
@@ -67,6 +75,7 @@ class Product extends Model
         return [
             'base_unit' => BaseUnit::class,
             'is_pantry_staple' => 'boolean',
+            'stock_level' => StockLevel::class,
             'status' => ReviewStatus::class,
             'enriched_at' => 'immutable_datetime',
         ];

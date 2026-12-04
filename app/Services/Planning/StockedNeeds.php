@@ -26,6 +26,10 @@ class StockedNeeds
         }
 
         foreach ($forecast->staples as $staple) {
+            if ($staple->product->stock_level->callsForPurchase()) {
+                continue;
+            }
+
             $rows[] = $this->row($staple->product->id, $staple->product->name, $staple->product->base_unit->value, null, true, $staple->uses);
         }
 

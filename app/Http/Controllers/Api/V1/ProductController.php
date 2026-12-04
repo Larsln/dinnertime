@@ -88,7 +88,7 @@ class ProductController extends Controller
     {
         $product->update($request->validated());
 
-        if ($product->wasChanged(['buy_as_id', 'generic_id', 'is_pantry_staple'])) {
+        if ($product->wasChanged(['buy_as_id', 'generic_id', 'is_pantry_staple', 'stock_level'])) {
             $lists->running();
         }
 

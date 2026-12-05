@@ -264,7 +264,7 @@ class RecipeImportTest extends TestCase
         $this->assertSame(ImportError::NoRecipeFound, $import->status === ImportStatus::Failed ? $import->error : null);
         $this->getJson("/api/v1/imports/{$import->id}", ['Accept-Language' => 'de'])
             ->assertJsonPath('data.error', 'no_recipe_found')
-            ->assertJsonPath('data.error_message', 'Unter diesem Link wurde kein Rezept gefunden.');
+            ->assertJsonPath('data.error_message', 'Es wurde kein Rezept gefunden.');
         $this->assertSame(0, Recipe::count());
     }
 

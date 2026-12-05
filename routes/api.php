@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\MealSideController;
 use App\Http\Controllers\Api\V1\PantryController;
 use App\Http\Controllers\Api\V1\PantryRestController;
 use App\Http\Controllers\Api\V1\PantryStapleController;
+use App\Http\Controllers\Api\V1\PhotoImportController;
 use App\Http\Controllers\Api\V1\PortionFeedbackController;
 use App\Http\Controllers\Api\V1\ProductAliasController;
 use App\Http\Controllers\Api\V1\ProductController;
@@ -65,6 +66,7 @@ Route::prefix('v1')->group(function () {
         Route::post('settings/import/cookies', [ImportSettingsController::class, 'storeCookies']);
         Route::delete('settings/import/cookies', [ImportSettingsController::class, 'destroyCookies']);
 
+        Route::post('imports/photos', [PhotoImportController::class, 'store']);
         Route::post('imports/{import}/retry', [ImportController::class, 'retry']);
         Route::get('imports/{import}/wait', [ImportController::class, 'wait']);
         Route::apiResource('imports', ImportController::class)->only(['index', 'store', 'show']);

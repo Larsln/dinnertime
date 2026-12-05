@@ -27,10 +27,10 @@ class RecipeDraftWriter
 
     /**
      * @param  array<string, mixed>  $draft  Answer matching the recipe extraction schema.
-     * @param  string  $url  Link the recipe was imported from.
+     * @param  ?string  $url  Link the recipe was imported from, null when it was read from photos.
      * @param  ?string  $videoId  Id of the video, if the platform reported one.
      */
-    public function write(array $draft, string $url, ?string $videoId = null): Recipe
+    public function write(array $draft, ?string $url, ?string $videoId = null): Recipe
     {
         $source = SourceLink::fromUrl($url);
 

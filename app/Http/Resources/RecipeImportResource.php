@@ -21,6 +21,7 @@ class RecipeImportResource extends JsonResource
         return [
             'id' => $this->id,
             'url' => $this->url,
+            'photo_count' => count($this->photos ?? []),
             'dish_count' => $this->dish_count,
             'status' => $this->status,
             'stage' => $this->stage,

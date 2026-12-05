@@ -138,12 +138,13 @@ the tool endpoints only.
 | Method | Path | Body | Answer |
 |---|---|---|---|
 | POST | `/imports` | `url`, `dish_count?` | Import; `202` when queued, `200` when the video was imported before |
+| POST | `/imports/photos` | multipart `photos[]`, `dish_count?` | Import, `202`; `422` without an AI key |
 | GET | `/imports` | | The 30 most recent Imports |
 | GET | `/imports/{id}` | | Import |
 | GET | `/imports/{id}/wait` | | Import, as soon as it is completed or failed, at the latest after four minutes |
 | POST | `/imports/{id}/retry` | | Import, `202`; `409` unless it failed |
 
-**Import:** `{id, url, dish_count, status, stage, error, error_message,
+**Import:** `{id, url, photo_count, dish_count, status, stage, error, error_message,
 created_at, recipes: RecipeSummary[], recipe: RecipeSummary|null}`. A link
 can show several dishes and then yields one recipe per dish; `recipes` lists
 them in the order they appear and `recipe` is the first of them. `dish_count`
@@ -155,7 +156,18 @@ redirect. Videos are only read from sites the downloader knows.
 or `failed`. While processing, `stage` is `downloading`, `analyzing` or
 `saving`. Clients poll `GET /imports/{id}` to show progress, or hold one
 request to `/imports/{id}/wait` open to learn the outcome.
-`error` is `download_failed`, `no_recipe_found`, `ai_failed` or `unknown`.
+`error` is `download_failed`, `photos_gone`, `no_recipe_found`, `ai_failed`
+or `unknown`.
+
+Photos of cookbook pages or handwritten recipes are imported with
+`/imports/photos`: up to 12 images (JPEG, PNG or WebP, at most 10 MB each,
+upright) in reading order. They are read together, so a recipe that runs
+over several pages stays one recipe and a page with several recipes yields
+one recipe each. A picture of the dish on a page becomes the cover. Such an
+Import has `url: null` and its `photo_count`; its recipes have no
+`source_url`. The photos are deleted once the recipes are stored; those of a
+failed import are kept two weeks for a retry, which fails with `photos_gone`
+afterwards.
 
 ## Dinner rounds
 

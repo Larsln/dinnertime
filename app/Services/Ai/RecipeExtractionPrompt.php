@@ -9,8 +9,8 @@ use App\Models\Tag;
 use App\Models\Unit;
 
 /**
- * Prompt and response schema for turning a video or web page into one
- * recipe per dish it shows.
+ * Prompt and response schema for turning a video, a web page or photos of
+ * pages into one recipe per dish they show.
  */
 final readonly class RecipeExtractionPrompt
 {
@@ -18,19 +18,29 @@ final readonly class RecipeExtractionPrompt
      * @param  string  $source  What the model is given, e.g. "the attached video and its caption".
      * @param  string  $context  Caption or page content accompanying the source.
      * @param  ?int  $dishCount  Number of dishes the person sharing the source expects.
+     * @param  bool  $fromPhotos  Whether the source is photographed pages, which are read by rules of their own.
      */
     public function __construct(
         private string $source,
         private string $context,
         private ?int $dishCount = null,
+        private bool $fromPhotos = false,
     ) {}
 
     public function text(): string
     {
         $language = config('app.content_locale');
+        $introduction = $this->fromPhotos
+            ? PhotoPageRules::INTRODUCTION
+            : 'Use everything available together: what is shown, what is said, on-screen text and the caption. Many videos only show the recipe or have no speech.';
+        $pages = $this->fromPhotos ? "\n".PhotoPageRules::pages()."\n" : '';
+        $cover = $this->fromPhotos ? PhotoPageRules::cover() : <<<'COVER'
+        Cover image:
+        - cover_seconds: two to four moments of the video, in seconds, that show the finished dish of this recipe as appetisingly as possible. Leave empty if there is no video.
+        COVER;
 
         return <<<PROMPT
-        Extract the recipes from {$this->source}. Use everything available together: what is shown, what is said, on-screen text and the caption. Many videos only show the recipe or have no speech.
+        Extract the recipes from {$this->source}. {$introduction}
 
         Write all texts in the language with the code "{$language}". Return an empty list if there is no recipe.
 
@@ -39,7 +49,7 @@ final readonly class RecipeExtractionPrompt
         - Every recipe only contains the ingredients, steps, tools and cover moments of its own dish. Never mix the dishes, and repeat an ingredient in each recipe that uses it.
         - Components of one dish such as a sauce, a topping or a side served with it are sections of that recipe and not recipes of their own.
         - {$this->dishes()}
-
+        {$pages}
         Title and description:
         - Use the name of the dish as title. Leave out series titles, episode numbers, slogans, hashtags, mentions and calls to follow.
         - Keep established dish names such as "Pulled Pork", "Smash Burger" or "Lemon Posset" as they are instead of translating them.
@@ -75,8 +85,7 @@ final readonly class RecipeExtractionPrompt
         - meals: one to three meals the dish suits.
         - tags: only values that clearly apply. "quick" means less than 30 minutes in total.
 
-        Cover image:
-        - cover_seconds: two to four moments of the video, in seconds, that show the finished dish of this recipe as appetisingly as possible. Leave empty if there is no video.
+        {$cover}
 
         Accompanying text:
         {$this->context}
@@ -89,7 +98,7 @@ final readonly class RecipeExtractionPrompt
     private function dishes(): string
     {
         return match ($this->dishCount) {
-            null => 'Most sources show exactly one dish.',
+            null => $this->fromPhotos ? PhotoPageRules::DISHES : 'Most sources show exactly one dish.',
             1 => 'The person who shared the source says it shows exactly one dish. Return a single recipe.',
             default => "The person who shared the source says it shows exactly {$this->dishCount} dishes. Return that many recipes.",
         };
@@ -127,6 +136,7 @@ final readonly class RecipeExtractionPrompt
             'side_options' => ['type' => 'ARRAY', 'items' => ['type' => 'STRING', 'enum' => array_column(SideKind::cases(), 'value')]],
             'tags' => $this->keysOf(TagType::Tag),
             'cover_seconds' => ['type' => 'ARRAY', 'items' => ['type' => 'NUMBER']],
+            ...($this->fromPhotos ? PhotoPageRules::properties() : []),
         ];
 
         return [

@@ -10,16 +10,23 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
- * Request to turn a shared link into one recipe per dish it shows.
+ * Request to turn a shared link or photographed pages into one recipe per
+ * dish they show.
  *
+ * @property ?string $url Link to import, null for photos.
+ * @property ?list<string> $photos Stored photos in reading order, null for a link.
  * @property ImportStatus $status
  * @property ?ImportStage $stage
  * @property ?ImportError $error
  */
-#[Fillable(['url', 'dish_count', 'status', 'stage', 'error', 'user_id'])]
+#[Fillable(['url', 'photos', 'dish_count', 'status', 'stage', 'error', 'user_id'])]
 class RecipeImport extends Model
 {
     public const int MAX_DISHES = 10;
+
+    public const int MAX_PHOTOS = 12;
+
+    public const int MAX_PHOTO_KILOBYTES = 10240;
 
     /**
      * Get the attributes that should be cast.
@@ -29,6 +36,7 @@ class RecipeImport extends Model
     protected function casts(): array
     {
         return [
+            'photos' => 'array',
             'status' => ImportStatus::class,
             'stage' => ImportStage::class,
             'error' => ImportError::class,

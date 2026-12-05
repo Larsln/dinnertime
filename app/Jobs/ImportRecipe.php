@@ -11,6 +11,8 @@ use App\Models\RecipeImport;
 use App\Services\Ai\GeminiClient;
 use App\Services\Ai\GeminiException;
 use App\Services\Import\ImportFailedException;
+use App\Services\Import\ImportPhotos;
+use App\Services\Import\PhotoRecipeImporter;
 use App\Services\Import\VideoRecipeImporter;
 use App\Services\Import\WebRecipeImporter;
 use App\Services\Recipes\RecipeWriter;
@@ -21,10 +23,11 @@ use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /**
- * Turns a shared link into recipes and records the outcome on the import.
+ * Turns a shared link or photographed pages into recipes and records the
+ * outcome on the import.
  *
  * Instances without an AI key store an empty recipe that only carries the
- * link, so it can be filled in by hand.
+ * link, so it can be filled in by hand. Photos cannot be read without AI.
  */
 class ImportRecipe implements ShouldQueue
 {
@@ -39,14 +42,19 @@ class ImportRecipe implements ShouldQueue
         $this->onQueue('imports');
     }
 
-    public function handle(GeminiClient $gemini): void
+    public function handle(GeminiClient $gemini, ImportPhotos $photos): void
     {
         $this->import->update(['status' => ImportStatus::Processing, 'error' => null]);
 
         try {
-            $recipes = $gemini->isConfigured() ? $this->importWithAi() : $this->storePlaceholder();
+            $recipes = match (true) {
+                $this->import->photos !== null => $this->importPhotos($photos),
+                $gemini->isConfigured() => $this->importWithAi(),
+                default => $this->storePlaceholder(),
+            };
 
             $this->import->attachRecipes($recipes);
+            $photos->delete($this->import);
             $this->import->update(['status' => ImportStatus::Completed, 'stage' => null]);
         } catch (ImportFailedException $exception) {
             $this->markFailed($exception->error);
@@ -69,6 +77,14 @@ class ImportRecipe implements ShouldQueue
     /**
      * @return Collection<int, Recipe>
      */
+    private function importPhotos(ImportPhotos $photos): Collection
+    {
+        return app(PhotoRecipeImporter::class)->import($photos->paths($this->import), $this->import->dish_count, $this->reportStage(...));
+    }
+
+    /**
+     * @return Collection<int, Recipe>
+     */
     private function importWithAi(): Collection
     {
         $isWebPage = SourceLink::fromUrl($this->import->url)->platform === SourcePlatform::Web;
@@ -76,10 +92,13 @@ class ImportRecipe implements ShouldQueue
         return app($isWebPage ? WebRecipeImporter::class : VideoRecipeImporter::class)->import(
             $this->import->url,
             $this->import->dish_count,
-            function (ImportStage $stage): void {
-                $this->import->update(['stage' => $stage]);
-            },
+            $this->reportStage(...),
         );
+    }
+
+    private function reportStage(ImportStage $stage): void
+    {
+        $this->import->update(['stage' => $stage]);
     }
 
     /**

@@ -7,6 +7,8 @@ in [dinnertime-ios](https://github.com/Larsln/dinnertime-ios).
 
 - **Import recipes** from TikTok, Instagram, YouTube or any web page. The whole
   video is analysed together with its caption.
+- **Import from photos** of cookbook pages or handwritten recipes. Several
+  recipes on one page are told apart, a recipe over several pages is joined.
 - **Products instead of free text.** Every ingredient line refers to a product
   with store section, package sizes, shelf life and unit conversions.
 - **Shopping lists in packages**, ordered by the route through the store, with

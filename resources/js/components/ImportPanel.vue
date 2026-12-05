@@ -3,19 +3,21 @@ import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { RotateCw } from 'lucide-vue-next';
+import { Camera, RotateCw } from 'lucide-vue-next';
 import { importsApi } from '@/api/recipes';
 import type { ImportStatus, RecipeImport } from '@/api/types';
 import { useToasts } from '@/composables/useToasts';
+import PhotoImportDialog from '@/components/PhotoImportDialog.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import SelectField from '@/components/ui/SelectField.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import TextField from '@/components/ui/TextField.vue';
 
 /**
- * Imports the recipes of a link and shows the recent imports, refreshing
- * while one of them is still running. A link can show several dishes; the
- * number can be given so they are told apart reliably.
+ * Imports the recipes of a link or of photographed pages and shows the
+ * recent imports, refreshing while one of them is still running. A link
+ * can show several dishes; the number can be given so they are told apart
+ * reliably.
  */
 const POLL_MILLISECONDS = 3000;
 const VISIBLE_IMPORTS = 5;
@@ -34,6 +36,11 @@ const queryClient = useQueryClient();
 
 const url = ref('');
 const dishCount = ref<number | null>(null);
+const isAddingPhotos = ref(false);
+
+function sourceOf(entry: RecipeImport): string {
+    return entry.url ?? t('imports.photos', entry.photo_count);
+}
 
 function isRunning(entry: RecipeImport): boolean {
     return entry.status === 'pending' || entry.status === 'processing';
@@ -94,7 +101,12 @@ const retry = useMutation({
             <AppButton type="submit" variant="primary" :disabled="create.isPending.value">{{
                 t('imports.submit')
             }}</AppButton>
+            <AppButton @click="isAddingPhotos = true">
+                <Camera class="size-4" />
+                {{ t('imports.fromPhotos') }}
+            </AppButton>
         </form>
+        <PhotoImportDialog v-model:open="isAddingPhotos" />
         <ul v-if="recent.length > 0" class="mt-3 divide-y divide-line">
             <li v-for="entry in recent" :key="entry.id" class="flex items-center gap-3 py-2 text-sm">
                 <StatusBadge :tone="TONES[entry.status]">
@@ -113,7 +125,7 @@ const retry = useMutation({
                     </RouterLink>
                 </div>
                 <span v-else class="min-w-0 flex-1 truncate text-ink-muted">{{
-                    entry.error_message ?? entry.url
+                    entry.error_message ?? sourceOf(entry)
                 }}</span>
                 <AppButton
                     v-if="entry.status === 'failed'"

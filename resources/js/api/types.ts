@@ -231,7 +231,8 @@ export interface RecipeInput {
 
 export interface RecipeImport {
     id: number;
-    url: string;
+    url: string | null;
+    photo_count: number;
     dish_count: number | null;
     status: ImportStatus;
     stage: 'downloading' | 'analyzing' | 'saving' | null;

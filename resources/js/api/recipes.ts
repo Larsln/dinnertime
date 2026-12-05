@@ -40,5 +40,15 @@ export const importsApi = {
     list: () => data(api.get<{ data: RecipeImport[] }>('/imports')),
     create: (url: string, dishCount: number | null) =>
         data(api.post<{ data: RecipeImport }>('/imports', { url, dish_count: dishCount })),
+    createFromPhotos: (photos: File[], dishCount: number | null) => {
+        const form = new FormData();
+        photos.forEach((photo) => form.append('photos[]', photo));
+
+        if (dishCount !== null) {
+            form.set('dish_count', String(dishCount));
+        }
+
+        return data(api.upload<{ data: RecipeImport }>('/imports/photos', form));
+    },
     retry: (id: number) => data(api.post<{ data: RecipeImport }>(`/imports/${id}/retry`)),
 };

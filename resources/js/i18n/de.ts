@@ -97,6 +97,7 @@ export default {
         cookTime: 'Garzeit (min)',
         source: 'Quelle',
         watchVideo: 'Video ansehen',
+        caption: 'Videobeschreibung',
         tools: 'Hilfsmittel',
         chooseCover: 'Titelbild wählen',
         ingredients: 'Zutaten',

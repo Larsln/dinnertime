@@ -15,3 +15,9 @@ Schedule::call(fn () => app(ImportPhotos::class)->prune())->name('imports:prune-
 Schedule::call(fn () => Artisan::queue('recipes:fetch-missing-videos')->onQueue('imports'))
     ->name('recipes:fetch-missing-videos')
     ->weekly();
+Schedule::call(fn () => Artisan::queue('recipes:fetch-missing-captions')->onQueue('imports'))
+    ->name('recipes:fetch-missing-captions')
+    ->weekly();
+Schedule::call(fn () => Artisan::queue('recipes:convert-videos')->onQueue('imports'))
+    ->name('recipes:convert-videos')
+    ->weekly();

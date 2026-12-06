@@ -96,11 +96,13 @@ setting `MERCURE_JWT_KEY`.
   the mean over all household members with one decimal. The four fields are
   present on the recipe endpoints and absent where a recipe is embedded in
   another resource.
-- **Recipe:** RecipeSummary plus `{source_url, source_platform, video_url,
+- **Recipe:** RecipeSummary plus `{source_url, source_platform, source_caption, video_url,
   meal_tags_locked, ingredients: [Ingredient], steps: [Step], tools: [Tool]}`.
   `video_url` is the address of the copy the server keeps of the video the
   recipe was imported from, or `null`: platforms take videos down, so
-  clients play this copy and link `source_url` next to it.
+  clients play this copy and link `source_url` next to it. The copy is H.264
+  or HEVC with AAC in an MP4 file. `source_caption` is the caption of that
+  video, or `null`.
 - **Ingredient:** `{id, position, section, quantity, unit: Unit|null,
   product: Product|null, note, is_estimated, raw_text}`. A missing unit means
   the quantity counts pieces. Lines without a product only carry `raw_text`.

@@ -80,6 +80,7 @@ class RecipeImportTest extends TestCase
         $this->assertSame(SourcePlatform::Tiktok, $recipe->source_platform);
         $this->assertSame('7668426929069903137', $recipe->source_video_id);
         $this->assertSame(self::RESOLVED_URL, $recipe->source_url);
+        $this->assertSame('Rezept in der Caption #fyp', $recipe->source_caption);
         Process::assertRan(fn (PendingProcess $process) => $process->command[0] === 'yt-dlp'
             && in_array('all,-generic', $process->command, true));
         $this->assertFalse($recipe->meal_tags_locked);
@@ -101,7 +102,8 @@ class RecipeImportTest extends TestCase
         Storage::disk('public')->assertExists($recipe->cover_image_path);
         Storage::disk('public')->assertExists($recipe->video_path);
         $this->assertSame('video-bytes', Storage::disk('public')->get($recipe->video_path));
-        $this->getJson("/api/v1/recipes/{$recipe->id}")->assertJsonPath('data.video_url', asset("storage/{$recipe->video_path}"));
+        $this->getJson("/api/v1/recipes/{$recipe->id}")->assertJsonPath('data.video_url', asset("storage/{$recipe->video_path}"))
+            ->assertJsonPath('data.source_caption', 'Rezept in der Caption #fyp');
         Queue::assertPushed(EnrichProduct::class, 2);
         $this->assertSame([], File::directories(storage_path('app/imports')));
 

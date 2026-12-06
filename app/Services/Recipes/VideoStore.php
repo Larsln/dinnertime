@@ -20,6 +20,8 @@ class VideoStore
 
     private const string DIRECTORY = 'videos';
 
+    public function __construct(private readonly VideoConverter $converter) {}
+
     /**
      * Whether copies are kept at all.
      */
@@ -29,14 +31,21 @@ class VideoStore
     }
 
     /**
-     * Keep the downloaded file for the recipes. Returns whether it was
-     * kept: videos above the size limit are not.
+     * Keep the downloaded file for the recipes, converted when clients
+     * could not play it as it is. Returns whether it was kept: videos
+     * above the size limit are not.
      *
      * @param  iterable<Recipe>  $recipes
      */
     public function put(iterable $recipes, string $file): bool
     {
-        if (! $this->isEnabled() || File::size($file) > config('services.ytdlp.max_video_mb') * 1024 * 1024) {
+        if (! $this->isEnabled()) {
+            return false;
+        }
+
+        $file = $this->converter->playable($file);
+
+        if (File::size($file) > config('services.ytdlp.max_video_mb') * 1024 * 1024) {
             return false;
         }
 
@@ -50,6 +59,19 @@ class VideoStore
         }
 
         return true;
+    }
+
+    /**
+     * Replace a kept video by a version every client plays, using the
+     * directory to work in. Returns whether it had to be converted.
+     */
+    public function makePlayable(string $path, string $directory): bool
+    {
+        $copy = $directory.'/'.basename($path);
+        File::copy(Storage::disk(self::DISK)->path($path), $copy);
+        $playable = $this->converter->playable($copy);
+
+        return $playable !== $copy && $this->put(Recipe::where('video_path', $path)->get(), $playable);
     }
 
     /**

@@ -189,6 +189,7 @@ export interface Step {
 export interface Recipe extends RecipeSummary {
     source_url: string | null;
     source_platform: string | null;
+    source_caption: string | null;
     video_url: string | null;
     meal_tags_locked: boolean;
     yields_product: Product | null;

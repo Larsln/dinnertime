@@ -20,6 +20,7 @@ class RecipeResource extends RecipeSummaryResource
             ...parent::toArray($request),
             'source_url' => $this->source_url,
             'source_platform' => $this->source_platform,
+            'source_caption' => filled($this->source_caption) ? $this->source_caption : null,
             'video_url' => $this->video_path ? asset("storage/{$this->video_path}") : null,
             'meal_tags_locked' => $this->meal_tags_locked,
             'yields_product' => new ProductResource($this->whenLoaded('yieldsProduct')),

@@ -4,7 +4,7 @@ import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { TabsRoot } from 'reka-ui';
-import { CalendarPlus, ExternalLink, Heart, Pencil, Play, Trash2 } from 'lucide-vue-next';
+import { CalendarPlus, Captions, ExternalLink, Heart, Pencil, Play, Trash2 } from 'lucide-vue-next';
 import { mealPlanApi } from '@/api/planning';
 import { recipesApi } from '@/api/recipes';
 import type { Ingredient, Step } from '@/api/types';
@@ -18,6 +18,7 @@ import MealPartsNav from '@/components/MealPartsNav.vue';
 import PlanEntryDialog from '@/components/PlanEntryDialog.vue';
 import { useHouseholdSettings } from '@/composables/useHouseholdSettings';
 import RatingControl from '@/components/RatingControl.vue';
+import RecipeCaptionDialog from '@/components/RecipeCaptionDialog.vue';
 import RecipeVideoDialog from '@/components/RecipeVideoDialog.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
@@ -55,6 +56,7 @@ const servings = ref<number | null>(null);
 const isPlanning = ref(false);
 const isDeleting = ref(false);
 const isWatching = ref(false);
+const isReadingCaption = ref(false);
 const today = toIsoDate(new Date());
 
 const mealPeriod = computed(() => ({ from: props.mealDate ?? today, to: props.mealDate ?? today }));
@@ -239,6 +241,12 @@ const remove = useMutation({
                     <AppButton v-if="recipe.data.value.video_url" variant="ghost" @click="isWatching = true"
                         ><Play class="size-4" />{{ t('recipes.watchVideo') }}</AppButton
                     >
+                    <AppButton
+                        v-if="recipe.data.value.source_caption"
+                        variant="ghost"
+                        @click="isReadingCaption = true"
+                        ><Captions class="size-4" />{{ t('recipes.caption') }}</AppButton
+                    >
                     <a
                         v-if="recipe.data.value.source_url"
                         :href="recipe.data.value.source_url"
@@ -367,6 +375,11 @@ const remove = useMutation({
             v-model:open="isWatching"
             :title="recipe.data.value.title"
             :url="recipe.data.value.video_url"
+        />
+        <RecipeCaptionDialog
+            v-if="recipe.data.value.source_caption"
+            v-model:open="isReadingCaption"
+            :caption="recipe.data.value.source_caption"
         />
     </article>
 </template>

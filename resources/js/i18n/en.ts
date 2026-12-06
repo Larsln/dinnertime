@@ -99,6 +99,7 @@ const messages: typeof de = {
         cookTime: 'Cooking (min)',
         source: 'Source',
         watchVideo: 'Watch video',
+        caption: 'Video caption',
         tools: 'Tools',
         chooseCover: 'Choose cover image',
         ingredients: 'Ingredients',

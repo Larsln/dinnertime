@@ -21,8 +21,8 @@ use Illuminate\Support\Str;
  * The whole video is handed to Gemini together with its caption, so
  * recipes that are only shown or only written in the caption are found too.
  * Share links differ on every share, so a video imported before is
- * recognised by its id. A copy of the video is kept with the recipes,
- * because platforms take videos down.
+ * recognised by its id. The caption and a copy of the video are kept with
+ * the recipes, because platforms take videos down.
  */
 class VideoRecipeImporter implements RecipeSourceImporter
 {
@@ -43,7 +43,10 @@ class VideoRecipeImporter implements RecipeSourceImporter
 
         $existing = Recipe::fromVideo(SourceLink::fromUrl($resolvedUrl)->platform, $videoId)->get();
 
+        $caption = trim((string) ($metadata['description'] ?? ''));
+
         if ($existing->isNotEmpty()) {
+            $existing->whereNull('source_caption')->each(fn (Recipe $recipe) => $recipe->update(['source_caption' => $caption]));
             $existing->whereNull('cover_image_path')->each(fn (Recipe $recipe) => $this->covers->fromPreview($recipe, $metadata['thumbnail'] ?? null));
 
             return $existing;
@@ -56,11 +59,11 @@ class VideoRecipeImporter implements RecipeSourceImporter
             $video = $this->downloader->download($url, $directory);
 
             $report(ImportStage::Analyzing);
-            $drafts = $this->extract($video, (string) ($metadata['description'] ?? ''), $dishCount);
+            $drafts = $this->extract($video, $caption, $dishCount);
 
             $report(ImportStage::Saving);
             $recipes = DB::transaction(fn () => array_map(
-                fn (array $draft) => $this->writer->write($draft, $resolvedUrl, $videoId),
+                fn (array $draft) => tap($this->writer->write($draft, $resolvedUrl, $videoId))->update(['source_caption' => $caption]),
                 $drafts,
             ));
 

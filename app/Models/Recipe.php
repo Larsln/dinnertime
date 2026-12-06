@@ -50,6 +50,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'cover_image_path',
     'cover_thumb_path',
     'video_path',
+    'source_caption',
     'meal_tags_locked',
     'mealie_recipe_id',
 ])]

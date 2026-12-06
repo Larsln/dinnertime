@@ -24,6 +24,12 @@ class VideoDownloader
         .'/bestvideo[height<=1280][width<=1280]+bestaudio'
         .'/best[height<=1280][width<=1280]/best';
 
+    /**
+     * H.264 with AAC plays everywhere with sound, so it is taken where a
+     * platform offers it besides VP9, AV1 or Opus.
+     */
+    private const string FORMAT_ORDER = 'vcodec:h264,acodec:aac';
+
     private const int ATTEMPTS = 3;
 
     private const int BACKOFF_SECONDS = 3;
@@ -60,6 +66,7 @@ class VideoDownloader
     {
         $this->run([
             '--format', self::FORMAT,
+            '--format-sort', self::FORMAT_ORDER,
             '--merge-output-format', 'mp4',
             '--output', "{$directory}/video.%(ext)s",
             $url,

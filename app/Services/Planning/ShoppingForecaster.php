@@ -2,6 +2,7 @@
 
 namespace App\Services\Planning;
 
+use App\Enums\BaseUnit;
 use App\Models\MealPlanEntry;
 use App\Models\PantryItem;
 use App\Models\Product;
@@ -34,7 +35,7 @@ class ShoppingForecaster
 
     public function __construct(
         private readonly IngredientConverter $converter,
-        private readonly ProductLedger $ledger,
+        private readonly MeasureBridge $bridge,
         private readonly GenericNeeds $generics,
     ) {
         $this->recipeLines = new WeakMap;
@@ -44,8 +45,10 @@ class ShoppingForecaster
      * Forecast the meals planned between two days that are not cooked yet
      * against the pantry. What was bought is in the pantry, and what was
      * cooked has left it.
+     *
+     * @param  array<int, array{answer: string, basis: string}>  $answers  What the household said about stock in another measure, keyed by product id.
      */
-    public function forecastPeriod(CarbonImmutable $from, CarbonImmutable $to): ShoppingForecast
+    public function forecastPeriod(CarbonImmutable $from, CarbonImmutable $to, array $answers = []): ShoppingForecast
     {
         $meals = PlannedMeal::fromEntries(MealPlanEntry::query()
             ->with(array_map(fn (string $relation) => "recipe.{$relation}", self::RECIPE_RELATIONS))
@@ -53,41 +56,58 @@ class ShoppingForecaster
             ->whereNull('cooked_at')
             ->get());
 
-        return $this->forecast($meals, PantryItem::all());
+        return $this->forecast($meals, PantryItem::all(), $answers);
     }
 
     /**
      * Amounts a meal uses of the products that are counted in the pantry,
-     * each product once. Staples, what is made at home for the meal and
-     * lines without an amount in the base unit are left out.
+     * each product once per measure. Staples, what is made at home for the
+     * meal and lines without an amount are left out. Pieces of a product
+     * sold by weight or volume are taken from its stock counted in pieces.
      *
      * The household can say what it really used of a line: another
      * quantity in the unit of the line, which is not scaled any more and
      * may be nothing, or everything that is at home, told as an endless
-     * amount.
+     * amount. Where the line was served from stock in another measure, it
+     * says what is left of that stock, and the line itself takes nothing.
      *
-     * @param  array<int, float|true>  $used  Quantities really used, or `true` for all there is, keyed by ingredient id.
-     * @return list<array{0: Product, 1: float}>
+     * @param  array<int, float|true|array{left: float, in_pieces: bool}>  $used  Quantities really used, `true` for all there is, or what is left of the stock in a measure, keyed by ingredient id.
+     * @return list<array{0: Product, 1: float, 2: bool, 3?: bool}> Product, amount, whether the amount counts pieces, and whether it is what stays instead of what goes.
      */
     public function amountsOf(PlannedMeal $meal, array $used = []): array
     {
         $scale = $meal->recipe->servings ? $meal->servings / $meal->recipe->servings : 1;
         $amounts = [];
 
-        foreach ($this->linesOf($meal->recipe) as ['product' => $product, 'amount' => $amount, 'ingredient' => $ingredient]) {
+        foreach ($this->linesOf($meal->recipe) as $line) {
+            ['product' => $product, 'amount' => $amount, 'ingredient' => $ingredient] = $line;
+
             if ($product === null || $product->isStaple() || array_intersect([$product->id, $product->buy_as_id], $meal->homemade) !== []) {
                 continue;
             }
 
             $stated = $used[$ingredient->id] ?? null;
+
+            if (is_array($stated)) {
+                $amounts[$product->id.($stated['in_pieces'] ? 'pl' : 'l')] = [$product, $stated['left'], $stated['in_pieces'], true];
+
+                continue;
+            }
+
+            $inPieces = $this->countsPieces($line);
             $taken = match (true) {
                 $stated === true => INF,
+                $stated !== null && $inPieces => (float) $stated,
                 $stated !== null => $this->converter->convert($ingredient->replicate()->fill(['quantity' => $stated]))?->amount,
+                $inPieces => $line['quantity'] * $scale,
                 default => $amount === null ? null : $amount->amount * $scale,
             };
 
-            if ($taken !== null) {
-                $amounts[$product->id] = [$product, ($amounts[$product->id][1] ?? 0) + $taken];
+            foreach ($stated === true ? [false, true] : [$inPieces] as $measure) {
+                if ($taken !== null) {
+                    $key = $product->id.($measure ? 'p' : '');
+                    $amounts[$key] = [$product, ($amounts[$key][1] ?? 0) + $taken, $measure];
+                }
             }
         }
 
@@ -95,10 +115,25 @@ class ShoppingForecaster
     }
 
     /**
+     * Whether a line states pieces of a product sold by weight or volume,
+     * which never convert and are counted on their own.
+     *
+     * @param  array{ingredient: RecipeIngredient, product: ?Product, quantity: ?float}  $line
+     */
+    private function countsPieces(array $line): bool
+    {
+        return $line['product'] !== null
+            && $line['quantity'] !== null
+            && $line['product']->base_unit !== BaseUnit::Piece
+            && $line['product']->base_unit->neverConverts($line['ingredient']->unit);
+    }
+
+    /**
      * @param  list<PlannedMeal>  $meals
      * @param  Collection<int, PantryItem>  $pantry
+     * @param  array<int, array{answer: string, basis: string}>  $answers  What the household said about stock in another measure, keyed by product id.
      */
-    public function forecast(array $meals, Collection $pantry): ShoppingForecast
+    public function forecast(array $meals, Collection $pantry, array $answers = []): ShoppingForecast
     {
         usort($meals, fn (PlannedMeal $a, PlannedMeal $b) => $a->date <=> $b->date);
 
@@ -128,7 +163,7 @@ class ShoppingForecaster
                     if ($amount === null && $line['quantity'] === null) {
                         $need->unquantified = true;
                     } elseif ($amount === null) {
-                        $unitKey = $line['unitId'] ?? 0;
+                        $unitKey = $this->countsPieces($line) ? 0 : $line['unitId'] ?? 0;
                         $need->unconverted[$unitKey] = ($need->unconverted[$unitKey] ?? 0) + $line['quantity'] * $scale;
                     } else {
                         $need->demands[] = new Demand($meal->date, $meal->recipe, $amount->amount * $scale);
@@ -138,17 +173,20 @@ class ShoppingForecaster
             }
         }
 
-        $lots = $pantry->groupBy('product_id');
+        [$pieces, $measured] = $pantry->partition('in_pieces');
+        $lots = $measured->groupBy('product_id');
+        $today = CarbonImmutable::today();
+        $counted = $pieces
+            ->reject(fn (PantryItem $item) => $item->expires_on?->lt($today) ?? false)
+            ->groupBy('product_id')
+            ->map(fn (Collection $items) => (float) $items->sum('amount'));
 
         return new ShoppingForecast(
-            array_values(array_map(fn (ProductNeed $need) => $this->ledger->forecast(
-                $need->product,
-                $need->demands,
+            array_values(array_map(fn (ProductNeed $need) => $this->bridge->forecast(
+                $need,
                 $this->lotsOf($lots, [$need->product->id, ...$need->pooled]),
-                $need->approximate,
-                $need->unquantified,
-                $this->unconvertedAmounts($need->unconverted),
-                $need->pooled,
+                $counted->get($need->product->id, 0.0),
+                $answers[$need->product->id] ?? null,
             ), $this->generics->pool($needs))),
             array_keys($unresolved),
             array_values(array_map(fn (Product $product) => new StapleNeed($product, array_values($stapleUses[$product->id])), $staples)),
@@ -184,19 +222,6 @@ class ShoppingForecaster
         }
 
         return $this->recipeLines[$recipe] = $lines;
-    }
-
-    /**
-     * @param  array<int, float>  $quantities  Quantities keyed by unit id, with 0 standing for pieces.
-     * @return list<UnconvertedAmount>
-     */
-    private function unconvertedAmounts(array $quantities): array
-    {
-        return array_map(
-            fn (int $unitId, float $quantity) => new UnconvertedAmount($unitId ?: null, $quantity),
-            array_keys($quantities),
-            $quantities,
-        );
     }
 
     /**

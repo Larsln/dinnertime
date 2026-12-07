@@ -7,6 +7,7 @@ return [
     'stale_change' => 'Der Eintrag wurde inzwischen an anderer Stelle geändert.',
     'leftovers_already_stocked' => 'Die Reste dieser Einkaufsliste wurden bereits in den Vorrat übernommen.',
 
+    'no_stock_question' => 'Zu diesem Produkt gibt es gerade nichts zu klären.',
     'product_in_use' => 'Das Produkt wird in Rezepten verwendet und kann nicht gelöscht werden.',
     'buy_as_nested' => '„Kaufen als“ geht nur eine Ebene tief: nicht als das Produkt selbst, nicht als ein Produkt, das schon als etwas anderes gekauft wird, und nicht für ein Produkt, als das schon andere gekauft werden.',
     'generic_nested' => 'Sorten gehen nur eine Ebene tief: nicht vom Produkt selbst, nicht von einem Produkt, das selbst eine Sorte ist, und nicht für ein Produkt, das eigene Sorten hat.',

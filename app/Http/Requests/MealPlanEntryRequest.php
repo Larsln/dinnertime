@@ -34,6 +34,8 @@ class MealPlanEntryRequest extends FormRequest
             'used.*.ingredient_id' => ['required', 'integer'],
             'used.*.quantity' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'used.*.all' => ['sometimes', 'boolean'],
+            'used.*.left' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000'],
+            'used.*.left_in_pieces' => ['sometimes', 'boolean'],
             'eater_ids' => ['sometimes', 'array', 'max:50'],
             'eater_ids.*' => ['integer', 'distinct', 'exists:users,id'],
             'homemade_recipe_ids' => ['sometimes', 'array', 'max:20'],
@@ -67,8 +69,10 @@ class MealPlanEntryRequest extends FormRequest
      * What the household really used of ingredient lines, when the
      * request says so: a quantity in the unit of the line, or `true` for
      * all there is at home. Lines without either are left to the recipe.
+     * Where the stock is counted in another measure than the line, the
+     * household says what is left of that stock instead.
      *
-     * @return array<int, float|true>|null
+     * @return array<int, float|true|array{left: float, in_pieces: bool}>|null
      */
     public function used(): ?array
     {
@@ -79,7 +83,9 @@ class MealPlanEntryRequest extends FormRequest
         $used = [];
 
         foreach ($this->validated('used') as $line) {
-            if ($line['all'] ?? false) {
+            if (isset($line['left'])) {
+                $used[(int) $line['ingredient_id']] = ['left' => (float) $line['left'], 'in_pieces' => (bool) ($line['left_in_pieces'] ?? false)];
+            } elseif ($line['all'] ?? false) {
                 $used[(int) $line['ingredient_id']] = true;
             } elseif (isset($line['quantity'])) {
                 $used[(int) $line['ingredient_id']] = (float) $line['quantity'];

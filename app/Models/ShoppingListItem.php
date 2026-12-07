@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?list<array{package_id: int, label: string, amount: float, count: int}> $packages
  * @property ?list<array{date: string, recipe_id: int, title: string, amount: float}> $uses
  * @property ?list<array{unit_id: ?int, quantity: float}> $extra_amounts
+ * @property ?array{stock_amount: float, stock_in_pieces: bool, answer: ?string} $stock_question Stock in another measure that may cover the need, and what the household said about it.
  * @property ?list<array<string, mixed>> $variants Amounts of the products bought as this one, shaped like the position's own.
  * @property ?array<int, float> $stocked_amounts Amounts given back to the pantry for skipped meals, keyed by product id.
  * @property ?string $quantity How much to buy of a position added by hand, in the household's own words.
@@ -45,6 +46,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'uses',
     'is_approximate',
     'extra_amounts',
+    'stock_question',
     'variants',
     'stocked_amounts',
     'checked_at',
@@ -80,6 +82,7 @@ class ShoppingListItem extends Model
             'uses' => 'array',
             'is_approximate' => 'boolean',
             'extra_amounts' => 'array',
+            'stock_question' => 'array',
             'variants' => 'array',
             'stocked_amounts' => 'array',
             'checked_at' => 'immutable_datetime',

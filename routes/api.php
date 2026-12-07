@@ -122,6 +122,7 @@ Route::prefix('v1')->group(function () {
         Route::get('shopping-lists/current', [ShoppingListController::class, 'current']);
         Route::post('shopping-lists/{shoppingList}/stock-leftovers', [ShoppingListController::class, 'stockLeftovers']);
         Route::post('shopping-lists/{shoppingList}/missing', [ShoppingListController::class, 'missing']);
+        Route::put('shopping-lists/{shoppingList}/stock-answers/{product}', [ShoppingListController::class, 'answerStock']);
         Route::apiResource('shopping-lists', ShoppingListController::class)
             ->parameters(['shopping-lists' => 'shoppingList'])
             ->only(['store', 'show']);

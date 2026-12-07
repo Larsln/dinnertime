@@ -24,7 +24,7 @@ class RecipeAvailability
     public function missingCount(Recipe $recipe, int $servings, Collection $pantry): int
     {
         $scale = $recipe->servings > 0 ? $servings / $recipe->servings : 1;
-        $stock = $pantry->groupBy('product_id')->map(fn (Collection $items) => (float) $items->sum('amount'));
+        $stock = $pantry->groupBy('product_id')->map(fn (Collection $items) => (float) $items->where('in_pieces', false)->sum('amount'));
         $needed = [];
 
         foreach ($recipe->ingredients as $ingredient) {

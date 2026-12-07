@@ -7,7 +7,9 @@ namespace App\Services\Planning;
  * because the pantry covers it or because it is permanently in stock.
  *
  * Whoever shops can see these next to the positions to buy and check that
- * they really are at home.
+ * they really are at home. A need the household said is covered by stock
+ * in another measure carries that question, so the answer can be taken
+ * back.
  */
 class StockedNeeds
 {
@@ -21,7 +23,10 @@ class StockedNeeds
 
         foreach ($forecast->products as $product) {
             if (! isset($settled[$product->product->id]) && ! $product->requiresPurchase()) {
-                $rows[] = $this->row($product->product->id, $product->product->name, $product->product->base_unit->value, $product->needed ?: null, false, $product->uses);
+                $rows[] = [
+                    ...$this->row($product->product->id, $product->product->name, $product->product->base_unit->value, $product->needed ?: null, false, $product->uses),
+                    'stock_question' => $product->question?->toArray(),
+                ];
             }
         }
 

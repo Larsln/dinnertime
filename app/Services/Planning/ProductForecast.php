@@ -21,6 +21,7 @@ final readonly class ProductForecast
      * @param  bool  $hasUnquantifiedUse  Whether a recipe needs the product without a usable amount.
      * @param  list<UnconvertedAmount>  $unconverted  Needs in recipe units that cannot be converted, bought in addition.
      * @param  list<int>  $pooled  Ids of the other products whose stock was used along with the product's own.
+     * @param  ?StockQuestion  $question  Whether stock in another measure covers a need, asked of the household.
      */
     public function __construct(
         public Product $product,
@@ -35,7 +36,25 @@ final readonly class ProductForecast
         public bool $hasUnquantifiedUse,
         public array $unconverted = [],
         public array $pooled = [],
+        public ?StockQuestion $question = null,
     ) {}
+
+    /**
+     * The forecast with a question about stock in another measure.
+     */
+    public function asking(?StockQuestion $question): self
+    {
+        return new self(...[...get_object_vars($this), 'question' => $question]);
+    }
+
+    /**
+     * The forecast with the needs of another one, for needs that stock in
+     * another measure covers and that therefore buy nothing here.
+     */
+    public function using(self $other): self
+    {
+        return new self(...[...get_object_vars($this), 'needed' => $other->needed, 'uses' => $other->uses]);
+    }
 
     /**
      * Whether the product has to appear on the shopping list.

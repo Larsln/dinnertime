@@ -20,6 +20,7 @@ class ShoppingItemAttributes
         'wasted_amount' => 0,
         'uses' => null,
         'extra_amounts' => null,
+        'stock_question' => null,
     ];
 
     /**
@@ -67,6 +68,7 @@ class ShoppingItemAttributes
                 'unit_id' => $amount->unitId,
                 'quantity' => round($amount->quantity, 3),
             ], $forecast->unconverted),
+            'stock_question' => $forecast->question?->toArray(),
         ];
     }
 

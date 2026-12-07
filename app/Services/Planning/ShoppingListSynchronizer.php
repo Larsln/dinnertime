@@ -23,7 +23,9 @@ use Illuminate\Support\Facades\DB;
  * position keeps its record, so changes clients made to it offline still
  * find it. Products bought as another one share its position. What the
  * meals need without a purchase is noted on the list itself. A staple
- * that runs low or is out gets a position without amounts.
+ * that runs low or is out gets a position without amounts. What the
+ * household said about stock in another measure is kept as long as the
+ * question it answered is still the same.
  */
 class ShoppingListSynchronizer
 {
@@ -40,7 +42,7 @@ class ShoppingListSynchronizer
             [$settled, $open] = $list->items()->where('is_manual', false)->get()
                 ->partition(fn (ShoppingListItem $item) => $item->isSettled());
             [$checked, $dropped] = $settled->partition(fn (ShoppingListItem $item) => $item->isBought());
-            $forecast = $this->forecaster->forecastPeriod($from, $to);
+            $forecast = $this->forecaster->forecastPeriod($from, $to, $list->stock_answers ?? []);
             $bought = $this->boughtProducts($checked);
             $kept = [];
 
@@ -66,10 +68,32 @@ class ShoppingListSynchronizer
             }
 
             $open->whereNotIn('id', $kept)->each->delete();
-            $list->update(['in_stock' => $this->stocked->of($forecast, $bought + array_fill_keys($dropped->pluck('product_id')->filter()->all(), true))]);
+            $list->update([
+                'in_stock' => $this->stocked->of($forecast, $bought + array_fill_keys($dropped->pluck('product_id')->filter()->all(), true)),
+                'stock_answers' => $this->standingAnswers($forecast, $list->stock_answers ?? []),
+            ]);
 
             return $list;
         });
+    }
+
+    /**
+     * Answers whose question is still asked the same way.
+     *
+     * @param  array<int, array{answer: string, basis: string}>  $answers
+     * @return ?array<int, array{answer: string, basis: string}>
+     */
+    private function standingAnswers(ShoppingForecast $forecast, array $answers): ?array
+    {
+        $asked = [];
+
+        foreach ($forecast->products as $product) {
+            if ($product->question?->answer !== null) {
+                $asked[$product->product->id] = true;
+            }
+        }
+
+        return array_intersect_key($answers, $asked) ?: null;
     }
 
     /**

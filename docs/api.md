@@ -386,7 +386,7 @@ or `import`.
 |---|---|---|---|
 | GET | `/meal-plan` | `?from=&to=` | List of Entry |
 | POST | `/meal-plan` | `date`, `meal`, `recipe_id`, either `servings` (optional, default from the household settings) or `eater_ids: [user id]` with `guests`, and optionally `homemade_recipe_ids: [recipe id]` | Entry, `201` |
-| PATCH | `/meal-plan/{id}` | any of the above, `cooked: bool`, `used: [{ingredient_id, quantity?, all?}]` | Entry; moves, swaps or resizes it |
+| PATCH | `/meal-plan/{id}` | any of the above, `cooked: bool`, `used: [{ingredient_id, quantity?, all?, left?, left_in_pieces?}]` | Entry; moves, swaps or resizes it |
 | DELETE | `/meal-plan/{id}` | | `204` |
 | POST | `/meal-plan/{id}/homemade` | `recipe_id` | The part as an Entry, `201`; `422` when the recipe yields nothing the dish uses |
 | POST | `/meal-plan/{id}/sides` | `recipe_id` | The side as an Entry, `201`; `422` when the dish is not served with sides of that kind or the entry is a side itself |
@@ -501,11 +501,15 @@ the number of recipes that were eligible.
 | GET | `/pantry` | | List of PantryItem, soonest expiry first |
 | GET | `/pantry/staples` | | List of Product: the confirmed staples with their `stock_level`, those that are low or out first, then by name. The level is changed with `PATCH /products/{id}` |
 | GET | `/pantry/rests` | | `{data: {rests: [PantryItem], recipes: [{recipe: RecipeSummary, uses: [{product_id, name}], missing_count}]}}`: opened stock that spoils and that no meal of the next 14 days uses, soonest expiry first, and up to 12 dishes that use it. `uses` names the rests a dish uses, a kind counting for a recipe that asks for its generic product; `missing_count` is the number of products to buy for the household's usual servings. Dishes that use more rests come first, then those that need less |
-| POST | `/pantry` | `product_id`, `amount`, `opened_on`, `expires_on` | PantryItem, `201` |
+| POST | `/pantry` | `product_id`, `amount`, `in_pieces?`, `opened_on`, `expires_on` | PantryItem, `201` |
 | PATCH | `/pantry/{id}` | any of the above | PantryItem |
 | DELETE | `/pantry/{id}` | | `204` |
 
-**PantryItem:** `{id, amount, opened_on, expires_on, product: Product}`.
+**PantryItem:** `{id, amount, in_pieces, opened_on, expires_on, product: Product}`.
+`amount` is in the product's base unit. Stock of a product sold by weight or
+volume can be counted in pieces instead, which `in_pieces` states; pieces
+never convert into the base unit. Recipe lines in pieces are served from
+such stock, lines in a weight or volume from the rest.
 
 The pantry follows what happens. Checking an Item of a shopping list off
 puts what it bought into the pantry as unopened stock that expires after the
@@ -521,7 +525,10 @@ says what the household really used of ingredient lines of the meal, its
 sides and its parts: `quantity` in the unit of the line for the portions
 cooked, `0` for a line that was left out, or `all: true` for everything of
 the product that is at home. Lines that are not named are taken as the
-recipe says. Marking the meal as not cooked puts everything back.
+recipe says. Where a line was served from stock in the other measure, such
+as four potatoes from a bag counted in grams, `left` says how much of that
+stock stays, in pieces with `left_in_pieces: true` and in the base unit
+otherwise; the line itself takes nothing then. Marking the meal as not cooked puts everything back.
 A meal more than three days back leaves the stock alone. Lists still running
 are refreshed after every change of the pantry.
 Without `expires_on` the expiry follows from the product's shelf life.
@@ -533,6 +540,7 @@ Without `expires_on` the expiry follows from the product's shelf life.
 | POST | `/shopping-lists` | `from`, `to` | ShoppingList; `201` when created, `200` when refreshed |
 | GET | `/shopping-lists/current` | | ShoppingList of the latest period; `404` if none |
 | GET | `/shopping-lists/{id}` | | ShoppingList |
+| PUT | `/shopping-lists/{id}/stock-answers/{product id}` | `answer`: `covered`, `buy` or `null` | ShoppingList, refreshed. Answers an Item's `stock_question`; `null` takes the answer back. `409` when nothing is asked about the product |
 | POST | `/shopping-lists/{id}/missing` | `product_id` | ShoppingList, refreshed. States that a product the list counts on is not at home: its stock is emptied, that of its kinds included, so that it is bought. A staple is noted as `out` instead |
 | POST | `/shopping-lists/{id}/stock-leftovers` | | ShoppingList, unchanged. Kept for clients from before the pantry followed purchases and cooking |
 | POST | `/shopping-lists/{id}/items` | `label` or `product_id`, `quantity` | Manual Item, `201`. A label that names a product is linked to it. A product added by hand before is answered with its Item, unchecked, `200` |
@@ -550,7 +558,9 @@ Without `expires_on` the expiry follows from the product's shelf life.
 - **Item:** `{id, label, quantity, is_manual, needed_amount, purchase_amount,
   packages: [{package_id, label, amount, count}], leftover_amount,
   wasted_amount, uses: [{date, recipe_id, title, amount}], is_approximate,
-  extra_amounts: [{quantity, unit_code}], variants: [Variant], checked_at,
+  extra_amounts: [{quantity, unit_code}],
+  stock_question: {stock_amount, stock_in_pieces, answer}|null,
+  variants: [Variant], checked_at,
   skipped_at, substitute: {product_id, name}|null,
   bought: {product_id, name}|null, choices: [{product_id, name}],
   product: Product|null}`
@@ -559,7 +569,7 @@ Without `expires_on` the expiry follows from the product's shelf life.
   written and counts for nothing; other items ignore it.
 - **Variant:** `{product_id, name, base_unit, needed_amount,
   purchase_amount, packages, leftover_amount, wasted_amount, uses,
-  extra_amounts}`: what a product bought as the item's product needs,
+  extra_amounts, stock_question}`: what a product bought as the item's product needs,
   shaped like the item's own amounts. The item's own amounts are `null`
   when only its variants are needed.
 
@@ -567,7 +577,18 @@ Generated items name a product and the packages to buy. `leftover_amount`
 remains usable after the period, `wasted_amount` expires before a recipe uses
 it. `is_approximate` marks amounts based on unconfirmed conversions.
 `extra_amounts` lists what recipes need in units that cannot be converted
-into the base unit, to be bought in addition, for example 3 pieces. Items
+into the base unit, to be bought in addition, for example 3 pieces. Pieces
+at home are taken off first, and pieces that are bought reach the pantry
+as pieces. `stock_question` is set where a need meets only stock in the
+other measure: pieces or another unit that cannot be converted while the
+product is at home in its base unit (`stock_in_pieces: false`), or a
+weight to buy while pieces are at home (`true`). Nobody can tell from the
+numbers whether `stock_amount` is enough, so the household answers:
+`covered` buys nothing for the need and sets that stock aside, so no other
+meal counts on it, `buy` keeps the purchase. An answer holds until need or
+stock change, then `answer` is `null` again. A need that is covered and
+leaves nothing to buy moves to `in_stock`, whose rows carry the same
+`stock_question`. Items
 without a product are manual entries or ingredient lines without a product.
 Refreshing a list changes only what has not been bought: manual and
 checked items stay as they are. What a checked item bought is in the

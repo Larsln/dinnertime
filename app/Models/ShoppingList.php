@@ -15,8 +15,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $ends_on
  * @property ?CarbonImmutable $leftovers_stocked_at
  * @property ?list<array<string, mixed>> $in_stock
+ * @property ?array<int, array{answer: string, basis: string}> $stock_answers Whether stock in another measure covers a need, keyed by product id.
  */
-#[Fillable(['starts_on', 'ends_on', 'leftovers_stocked_at', 'in_stock'])]
+#[Fillable(['starts_on', 'ends_on', 'leftovers_stocked_at', 'in_stock', 'stock_answers'])]
 class ShoppingList extends Model
 {
     use BroadcastsChanges;
@@ -38,6 +39,7 @@ class ShoppingList extends Model
             'ends_on' => 'immutable_date',
             'leftovers_stocked_at' => 'immutable_datetime',
             'in_stock' => 'array',
+            'stock_answers' => 'array',
         ];
     }
 

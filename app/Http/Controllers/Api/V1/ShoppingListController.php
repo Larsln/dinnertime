@@ -10,8 +10,12 @@ use App\Models\PantryItem;
 use App\Models\Product;
 use App\Models\ShoppingList;
 use App\Services\Planning\PantryStock;
+use App\Services\Planning\ProductForecast;
+use App\Services\Planning\ShoppingForecaster;
 use App\Services\Planning\ShoppingListSynchronizer;
+use App\Services\Planning\StockQuestion;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ShoppingListController extends Controller
 {
@@ -53,6 +57,35 @@ class ShoppingListController extends Controller
     public function stockLeftovers(ShoppingList $shoppingList): ShoppingListResource
     {
         return new ShoppingListResource($shoppingList->load(self::ITEM_RELATIONS));
+    }
+
+    /**
+     * Say whether stock of a product that is counted in another measure
+     * than the meals need covers that need. With `covered` nothing is
+     * bought for it and the stock is set aside, with `buy` it is bought,
+     * and without an answer the list asks again.
+     */
+    public function answerStock(Request $request, ShoppingList $shoppingList, Product $product, ShoppingListSynchronizer $synchronizer, ShoppingForecaster $forecaster): ShoppingListResource
+    {
+        $data = $request->validate([
+            'answer' => ['present', 'nullable', Rule::in([StockQuestion::COVERED, StockQuestion::BUY])],
+        ]);
+
+        $answers = $shoppingList->stock_answers ?? [];
+        unset($answers[$product->id]);
+
+        if ($data['answer'] !== null) {
+            $question = collect($forecaster->forecastPeriod($shoppingList->starts_on, $shoppingList->ends_on, $answers)->products)
+                ->first(fn (ProductForecast $forecast) => $forecast->product->is($product))
+                ?->question;
+            abort_if($question === null, 409, __('messages.no_stock_question'));
+
+            $answers[$product->id] = ['answer' => $data['answer'], 'basis' => $question->basis];
+        }
+
+        $shoppingList->update(['stock_answers' => $answers ?: null]);
+
+        return new ShoppingListResource($synchronizer->sync($shoppingList->starts_on, $shoppingList->ends_on)->load(self::ITEM_RELATIONS));
     }
 
     /**

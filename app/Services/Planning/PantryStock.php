@@ -13,14 +13,17 @@ class PantryStock
 {
     /**
      * Stock a need for the product is served from, soonest expiry first.
-     * A generic product is served by its kinds as well.
+     * A generic product is served by its kinds as well. A need in pieces
+     * is served from the stock counted in pieces only, and the other way
+     * round.
      *
      * @return Collection<int, PantryItem>
      */
-    public function servingNeedFor(Product $product): Collection
+    public function servingNeedFor(Product $product, bool $inPieces = false): Collection
     {
         return PantryItem::query()
             ->with('product')
+            ->where('in_pieces', $inPieces)
             ->whereIn('product_id', [$product->id, ...$this->kindsOf($product)])
             ->orderByRaw('expires_on is null')
             ->orderBy('expires_on')

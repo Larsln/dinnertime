@@ -33,8 +33,10 @@ class ShoppingListItemResource extends JsonResource
             'uses' => $this->uses ?? [],
             'is_approximate' => $this->is_approximate,
             'extra_amounts' => $this->extraAmounts($this->extra_amounts ?? []),
+            'stock_question' => $this->stock_question,
             'variants' => array_map(fn (array $variant) => [
                 ...$variant,
+                'stock_question' => $variant['stock_question'] ?? null,
                 'packages' => $variant['packages'] ?? [],
                 'uses' => $variant['uses'] ?? [],
                 'extra_amounts' => $this->extraAmounts($variant['extra_amounts'] ?? []),

@@ -12,7 +12,8 @@ use Illuminate\Support\Collection;
  * it back when it turns out not to be cooked after all.
  *
  * The amounts are those of the recipe for the portions cooked, unless
- * the household says what it really used. Stock that expires first goes
+ * the household says what it really used, or what is left of stock that
+ * is counted in another measure than the recipe asks for. Stock that expires first goes
  * first, a generic ingredient takes any of its
  * kinds, and staples are not counted. A package that is not used up
  * counts as opened from the day of the meal. What was taken is remembered with the
@@ -49,7 +50,7 @@ class PantryConsumer
      * Take what a cooked meal, its sides and its parts really used
      * instead of what their recipes say.
      *
-     * @param  array<int, float|true>  $used  Quantities really used, or `true` for all there is, keyed by ingredient id.
+     * @param  array<int, float|true|array{left: float, in_pieces: bool}>  $used  Quantities really used, `true` for all there is, or what is left of the stock in a measure, keyed by ingredient id.
      */
     public function correct(MealPlanEntry $meal, array $used): void
     {
@@ -65,7 +66,7 @@ class PantryConsumer
      * Take the ingredients of a meal out of the stock. A meal that lies
      * further back takes nothing, which is noted all the same.
      *
-     * @param  array<int, float|true>  $used
+     * @param  array<int, float|true|array{left: float, in_pieces: bool}>  $used
      */
     public function consume(MealPlanEntry $entry, array $used = [], bool $whenever = false): void
     {
@@ -75,8 +76,11 @@ class PantryConsumer
             $entry->loadMissing(array_map(fn (string $relation) => "recipe.{$relation}", ShoppingForecaster::RECIPE_RELATIONS));
             $meal = new PlannedMeal($entry->date, $entry->recipe, $entry->portions ?? $entry->servings, $entry->id, $entry->parts()->pluck('makes_product_id')->all());
 
-            foreach ($this->forecaster->amountsOf($meal, $used) as [$product, $amount]) {
-                array_push($taken, ...$this->take($this->stock->servingNeedFor($product), $amount, $entry->date));
+            foreach ($this->forecaster->amountsOf($meal, $used) as $row) {
+                [$product, $amount, $inPieces] = $row;
+                $lots = $this->stock->servingNeedFor($product, $inPieces);
+                $amount = ($row[3] ?? false) ? max(0, $lots->sum('amount') - $amount) : $amount;
+                array_push($taken, ...$this->take($lots, $amount, $entry->date));
             }
         }
 
@@ -98,6 +102,7 @@ class PantryConsumer
                 PantryItem::create([
                     'product_id' => $row['product_id'],
                     'amount' => $row['amount'],
+                    'in_pieces' => $row['in_pieces'] ?? false,
                     'shopping_list_item_id' => $row['shopping_list_item_id'],
                     ...$dates,
                 ]);
@@ -147,6 +152,7 @@ class PantryConsumer
             'product_id' => $lot->product_id,
             'shopping_list_item_id' => $lot->shopping_list_item_id,
             'amount' => $amount,
+            'in_pieces' => $lot->in_pieces,
             'opened_on' => $lot->opened_on?->toDateString(),
             'expires_on' => $lot->expires_on?->toDateString(),
         ];

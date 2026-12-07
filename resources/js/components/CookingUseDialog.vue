@@ -17,6 +17,9 @@ import NumberField from '@/components/ui/NumberField.vue';
 /**
  * Says what was really used of an ingredient: what the recipe says, all
  * there is at home, nothing, or another quantity in the unit of the line.
+ * Pieces never convert into a weight, so where the recipe counts pieces
+ * and the stock is weighed, or the other way round, one says how much of
+ * that stock is left.
  * A staple is not counted by amount; of it one says that it runs low or
  * is out, which puts it on the shopping list.
  */
@@ -32,17 +35,59 @@ const quantity = ref<number | null>(null);
 
 const pantry = useQuery({ queryKey: ['pantry'], queryFn: pantryApi.list, enabled: open });
 
+const lots = computed(() =>
+    (pantry.data.value ?? []).filter((item) => item.product.id === props.ingredient.product?.id),
+);
+
+function total(inPieces: boolean): number {
+    return lots.value
+        .filter((item) => item.in_pieces === inPieces)
+        .reduce((sum, item) => sum + item.amount, 0);
+}
+
 const stock = computed(() => {
     const product = props.ingredient.product;
-    const lots = (pantry.data.value ?? []).filter((item) => item.product.id === product?.id);
 
-    return product && lots.length > 0
-        ? amount(
-              lots.reduce((sum, item) => sum + item.amount, 0),
-              product.base_unit,
-          )
-        : null;
+    if (!product || lots.value.length === 0) {
+        return null;
+    }
+
+    return [
+        total(false) > 0 ? amount(total(false), product.base_unit) : null,
+        total(true) > 0 ? amount(total(true), 'piece') : null,
+    ]
+        .filter(Boolean)
+        .join(' + ');
 });
+
+/**
+ * Stock in the measure the line does not count in: weighed stock for a
+ * line in pieces, pieces for a line in a weight or volume.
+ */
+const otherStock = computed(() => {
+    const product = props.ingredient.product;
+    const unit = props.ingredient.unit;
+
+    if (!product || product.base_unit === 'piece') {
+        return null;
+    }
+
+    const countsPieces = unit === null || unit.key === 'piece';
+    const isMeasured = unit?.kind === (product.base_unit === 'g' ? 'mass' : 'volume');
+    const inPieces = !countsPieces;
+
+    if ((!countsPieces && !isMeasured) || total(inPieces) <= 0) {
+        return null;
+    }
+
+    return {
+        inPieces,
+        unit: t(`baseUnits.${inPieces ? 'piece' : product.base_unit}`),
+        text: amount(total(inPieces), inPieces ? 'piece' : product.base_unit),
+    };
+});
+
+const left = ref<number | null>(null);
 
 const isStaple = computed(
     () =>
@@ -104,6 +149,22 @@ function state(use: IngredientUse): void {
                 ingredient.unit.code
             }}</span>
             <AppButton type="submit" :disabled="quantity === null">{{ t('cooking.apply') }}</AppButton>
+        </form>
+        <form
+            v-if="!isStaple && otherStock"
+            class="flex items-end gap-2"
+            @submit.prevent="
+                left !== null && state({ kind: 'left', quantity: left, inPieces: otherStock.inPieces })
+            "
+        >
+            <NumberField
+                v-model="left"
+                class="flex-1"
+                :label="t('cooking.leftOf', { stock: otherStock.text })"
+                :step="otherStock.inPieces ? 1 : 10"
+            />
+            <span class="pb-2.5 text-sm text-ink-muted">{{ otherStock.unit }}</span>
+            <AppButton type="submit" :disabled="left === null">{{ t('cooking.apply') }}</AppButton>
         </form>
     </DialogPanel>
 </template>

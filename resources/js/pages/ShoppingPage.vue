@@ -12,6 +12,7 @@ import { formatDay } from '@/lib/format';
 import ShoppingAddField from '@/components/ShoppingAddField.vue';
 import ShoppingMealsDialog from '@/components/ShoppingMealsDialog.vue';
 import ShoppingStockedNote from '@/components/ShoppingStockedNote.vue';
+import ShoppingStockQuestions from '@/components/ShoppingStockQuestions.vue';
 import ShoppingTile from '@/components/ShoppingTile.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
@@ -20,7 +21,8 @@ import PageHeader from '@/components/ui/PageHeader.vue';
 /**
  * The current shopping list as tiles grouped by store section. What is
  * checked off or skipped moves to the end. On request a note lists what
- * the meals take from the stock.
+ * the meals take from the stock. Above the tiles the list asks about
+ * stock it cannot compare with a need by numbers.
  */
 const NOT_FOUND = 404;
 const GRID_CLASS = 'grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-7 lg:grid-cols-9';
@@ -115,6 +117,8 @@ const addManual = useMutation({
             "
             @text="(label, quantity) => addManual.mutate({ label, ...(quantity ? { quantity } : {}) })"
         />
+
+        <ShoppingStockQuestions :list="list.data.value" />
 
         <section v-for="section in sections" :key="section.title" class="mb-6">
             <h2 class="mb-2 font-display text-xl font-bold text-ink">

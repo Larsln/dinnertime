@@ -4,10 +4,15 @@ import type { Ingredient } from '@/api/types';
 /**
  * What was done with an ingredient line while cooking: used as the recipe
  * says, left out, used up with all there is at home, or another quantity
- * in the unit of the line.
+ * in the unit of the line. Where the line was served from stock counted
+ * in another measure, it says how much of that stock is left instead.
  */
 export type IngredientUse =
-    { kind: 'recipe' } | { kind: 'none' } | { kind: 'all' } | { kind: 'amount'; quantity: number };
+    | { kind: 'recipe' }
+    | { kind: 'none' }
+    | { kind: 'all' }
+    | { kind: 'amount'; quantity: number }
+    | { kind: 'left'; quantity: number; inPieces: boolean };
 
 /**
  * One line of the `used` list the server takes when a meal is cooked.
@@ -16,6 +21,8 @@ export interface UsedLine {
     ingredient_id: number;
     quantity?: number;
     all?: boolean;
+    left?: number;
+    left_in_pieces?: boolean;
 }
 
 const STORAGE_KEY = 'dinnertime.cooking';
@@ -102,6 +109,8 @@ export function usedLines(
             used.push({ ingredient_id: line.id, all: true });
         } else if (use?.kind === 'amount') {
             used.push({ ingredient_id: line.id, quantity: use.quantity });
+        } else if (use?.kind === 'left') {
+            used.push({ ingredient_id: line.id, left: use.quantity, left_in_pieces: use.inPieces });
         }
     }
 

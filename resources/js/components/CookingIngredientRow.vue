@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { SlidersHorizontal } from 'lucide-vue-next';
 import type { Ingredient } from '@/api/types';
 import { cookingUses, setCookingUse } from '@/lib/cookingUse';
+import { useAmounts } from '@/composables/useAmounts';
 import { formatQuantity } from '@/lib/format';
 import CookingUseDialog from '@/components/CookingUseDialog.vue';
 import AppButton from '@/components/ui/AppButton.vue';
@@ -16,6 +17,7 @@ import CheckboxField from '@/components/ui/CheckboxField.vue';
 const props = defineProps<{ mealId: number; ingredient: Ingredient; scale: number; remark: string }>();
 
 const { t, locale } = useI18n();
+const { amount } = useAmounts();
 
 const isStating = ref(false);
 
@@ -40,6 +42,12 @@ const stated = computed(() => {
 
     if (use.value?.kind === 'amount') {
         return formatQuantity({ ...props.ingredient, quantity: use.value.quantity }, 1, locale.value);
+    }
+
+    if (use.value?.kind === 'left') {
+        const unit = use.value.inPieces ? 'piece' : (props.ingredient.product?.base_unit ?? 'g');
+
+        return t('cooking.leftStated', { amount: amount(use.value.quantity, unit) });
     }
 
     return null;

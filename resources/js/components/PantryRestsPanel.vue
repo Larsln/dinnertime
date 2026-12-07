@@ -14,7 +14,7 @@ import StatusBadge from '@/components/ui/StatusBadge.vue';
  * are no such rests.
  */
 const { t, locale } = useI18n();
-const { amount } = useAmounts();
+const { stock } = useAmounts();
 
 const rests = useQuery({ queryKey: ['pantry', 'rests'], queryFn: pantryApi.rests });
 </script>
@@ -31,7 +31,7 @@ const rests = useQuery({ queryKey: ['pantry', 'rests'], queryFn: pantryApi.rests
         <ul class="mt-3 flex flex-wrap gap-2">
             <li v-for="rest in rests.data.value.rests" :key="rest.id">
                 <StatusBadge tone="warning">
-                    {{ rest.product.name }} {{ amount(rest.amount, rest.product.base_unit) }}
+                    {{ rest.product.name }} {{ stock(rest) }}
                     <template v-if="rest.expires_on">
                         · {{ t('pantry.expires', { date: formatDay(rest.expires_on, locale) }) }}
                     </template>

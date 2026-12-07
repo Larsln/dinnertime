@@ -12,6 +12,7 @@ import type {
     ShoppingList,
     ShoppingListItem,
     SpoiledProduct,
+    StockAnswer,
 } from './types';
 
 export interface Period {
@@ -86,7 +87,7 @@ export const mealPlanApi = {
 export const pantryApi = {
     list: () => data(api.get<{ data: PantryItem[] }>('/pantry')),
     rests: () => data(api.get<{ data: PantryRests }>('/pantry/rests')),
-    create: (item: { product_id: number; amount: number; opened_on?: string | null }) =>
+    create: (item: { product_id: number; amount: number; in_pieces?: boolean; opened_on?: string | null }) =>
         data(api.post<{ data: PantryItem }>('/pantry', item)),
     staples: () => data(api.get<{ data: Product[] }>('/pantry/staples')),
     update: (id: number, changes: { amount?: number; expires_on?: string | null }) =>
@@ -97,6 +98,8 @@ export const pantryApi = {
 export const shoppingApi = {
     current: () => data(api.get<{ data: ShoppingList }>('/shopping-lists/current')),
     sync: (period: Period) => data(api.post<{ data: ShoppingList }>('/shopping-lists', period)),
+    answerStock: (id: number, productId: number, answer: StockAnswer | null) =>
+        data(api.put<{ data: ShoppingList }>(`/shopping-lists/${id}/stock-answers/${productId}`, { answer })),
     reportMissing: (id: number, productId: number) =>
         data(api.post<{ data: ShoppingList }>(`/shopping-lists/${id}/missing`, { product_id: productId })),
     addItem: (

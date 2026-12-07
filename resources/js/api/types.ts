@@ -336,9 +336,22 @@ export interface DinnerRoundOptions {
 export interface PantryItem {
     id: number;
     amount: number;
+    in_pieces: boolean;
     opened_on: string | null;
     expires_on: string | null;
     product: Product;
+}
+
+export type StockAnswer = 'covered' | 'buy';
+
+/**
+ * Stock in another measure than a need, of which nobody can tell from the
+ * numbers whether it is enough, and what the household said about it.
+ */
+export interface StockQuestion {
+    stock_amount: number;
+    stock_in_pieces: boolean;
+    answer: StockAnswer | null;
 }
 
 /**
@@ -352,6 +365,7 @@ export interface ShoppingAmounts {
     wasted_amount: number;
     uses: { date: string; recipe_id: number; title: string; amount: number }[];
     extra_amounts: { quantity: number; unit_code: string }[];
+    stock_question: StockQuestion | null;
 }
 
 /**
@@ -389,6 +403,7 @@ export interface StockedNeed {
     needed_amount: number | null;
     is_staple: boolean;
     uses: { date: string; recipe_id: number; title: string; amount: number | null }[];
+    stock_question?: StockQuestion | null;
 }
 
 export interface ShoppingList {

@@ -18,7 +18,7 @@ const STILL_GOOD_DAYS = 2;
 defineProps<{ items: PantryItem[] }>();
 
 const { t, locale } = useI18n();
-const { amount } = useAmounts();
+const { stock } = useAmounts();
 const { showError } = useToasts();
 const queryClient = useQueryClient();
 
@@ -46,7 +46,7 @@ const settle = useMutation({
                 <div class="min-w-0 flex-1">
                     <p class="truncate font-medium">{{ item.product.name }}</p>
                     <p class="text-sm text-ink-muted">
-                        {{ amount(item.amount, item.product.base_unit) }}
+                        {{ stock(item) }}
                         <template v-if="item.expires_on">
                             · {{ t('pantry.expires', { date: formatDay(item.expires_on, locale) }) }}
                         </template>

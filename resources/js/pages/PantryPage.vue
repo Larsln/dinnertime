@@ -19,6 +19,7 @@ import DialogPanel from '@/components/ui/DialogPanel.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import NumberField from '@/components/ui/NumberField.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
+import SegmentedField from '@/components/ui/SegmentedField.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 
 /**
@@ -29,7 +30,7 @@ import StatusBadge from '@/components/ui/StatusBadge.vue';
 const SOON_DAYS = 2;
 
 const { t, locale } = useI18n();
-const { amount } = useAmounts();
+const { stock } = useAmounts();
 const { showError } = useToasts();
 const queryClient = useQueryClient();
 
@@ -43,6 +44,17 @@ const kept = computed(() => (items.data.value ?? []).filter((item) => !expired.v
 const isAdding = ref(false);
 const product = ref<Product | null>(null);
 const quantity = ref<number | null>(null);
+const measure = ref<'base' | 'pieces'>('base');
+
+const canCountPieces = computed(() => product.value !== null && product.value.base_unit !== 'piece');
+const inPieces = computed(() => canCountPieces.value && measure.value === 'pieces');
+const measureOptions = computed(() => [
+    { value: 'base' as const, label: t(`baseUnits.${product.value?.base_unit ?? 'g'}`) },
+    { value: 'pieces' as const, label: t('baseUnits.piece') },
+]);
+const amountUnit = computed(() =>
+    product.value ? t(`baseUnits.${inPieces.value ? 'piece' : product.value.base_unit}`) : '',
+);
 const openedOn = ref<string | null>(toIsoDate(new Date()));
 
 function refresh(): void {
@@ -60,6 +72,7 @@ const add = useMutation({
         pantryApi.create({
             product_id: product.value?.id ?? 0,
             amount: quantity.value ?? 0,
+            in_pieces: inPieces.value,
             opened_on: openedOn.value,
         }),
     onSuccess: () => {
@@ -67,6 +80,7 @@ const add = useMutation({
         isAdding.value = false;
         product.value = null;
         quantity.value = null;
+        measure.value = 'base';
     },
     onError: showError,
 });
@@ -92,7 +106,7 @@ const remove = useMutation({
         <li v-for="item in kept" :key="item.id" class="flex items-center gap-3 px-4 py-3">
             <div class="min-w-0 flex-1">
                 <p class="truncate font-medium">{{ item.product.name }}</p>
-                <p class="text-sm text-ink-muted">{{ amount(item.amount, item.product.base_unit) }}</p>
+                <p class="text-sm text-ink-muted">{{ stock(item) }}</p>
             </div>
             <StatusBadge v-if="item.expires_on" :tone="expiryTone(item)">
                 {{ t('pantry.expires', { date: formatDay(item.expires_on, locale) }) }}
@@ -118,8 +132,14 @@ const remove = useMutation({
         <ProductPicker v-model="product" :label="t('products.product')" creatable />
         <NumberField
             v-model="quantity"
-            :label="t('pantry.amount', { unit: product ? t(`baseUnits.${product.base_unit}`) : '' })"
-            :step="10"
+            :label="t('pantry.amount', { unit: amountUnit })"
+            :step="inPieces ? 1 : 10"
+        />
+        <SegmentedField
+            v-if="canCountPieces"
+            v-model="measure"
+            :label="t('pantry.countedIn')"
+            :options="measureOptions"
         />
         <DateField v-model="openedOn" :label="t('pantry.openedOn')" />
         <template #actions>

@@ -8,6 +8,7 @@ use App\Http\Requests\ProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Jobs\EnrichProduct;
 use App\Models\Product;
+use App\Services\Catalog\FixedConversions;
 use App\Services\Catalog\ProductMerger;
 use App\Services\Planning\ShoppingListRefresher;
 use Illuminate\Database\Eloquent\Builder;
@@ -69,10 +70,11 @@ class ProductController extends Controller
     /**
      * Create a product by hand and ask the AI for details and conversions.
      */
-    public function store(ProductRequest $request): ProductResource
+    public function store(ProductRequest $request, FixedConversions $fixed): ProductResource
     {
         $product = Product::create([...$request->validated(), 'status' => ReviewStatus::Confirmed]);
 
+        $fixed->settle($product->refresh());
         EnrichProduct::dispatch($product);
 
         return new ProductResource($product->refresh()->load(self::DETAIL_RELATIONS));
@@ -82,11 +84,18 @@ class ProductController extends Controller
      * Change the details of a product. When it is bought as another product
      * from now on, or no longer, becomes a kind of another one or stops
      * being one, or starts or stops being a staple, the running shopping
-     * lists follow.
+     * lists follow. Conversions are amounts in the base unit, so a new base
+     * unit discards them and asks the AI again.
      */
-    public function update(ProductRequest $request, Product $product, ShoppingListRefresher $lists): ProductResource
+    public function update(ProductRequest $request, Product $product, ShoppingListRefresher $lists, FixedConversions $fixed): ProductResource
     {
         $product->update($request->validated());
+
+        if ($product->wasChanged('base_unit')) {
+            $product->conversions()->delete();
+            $fixed->settle($product);
+            EnrichProduct::dispatch($product);
+        }
 
         if ($product->wasChanged(['buy_as_id', 'generic_id', 'is_pantry_staple', 'stock_level'])) {
             $lists->running();

@@ -304,8 +304,8 @@ to signed-in users; its content is never returned.
 | GET | `/review` | | Paginated Product awaiting confirmation |
 | POST | `/products/{id}/confirm` | | Product; confirms it with all conversions |
 | POST | `/products/{id}/merge` | `into: <product id>` | The remaining Product |
-| PUT | `/products/{id}/conversions/{unit id}` | `amount_in_base`: number, or `null` for "cannot be converted" | Conversion |
-| DELETE | `/products/{id}/conversions/{unit id}` | | `204` |
+| PUT | `/products/{id}/conversions/{unit id}` | `amount_in_base`: number, or `null` for "cannot be converted" | Conversion; `422` for a number on a unit a rule settles |
+| DELETE | `/products/{id}/conversions/{unit id}` | | `204`; a unit a rule settles stays recorded as not convertible |
 | POST | `/products/{id}/offers` | `store_id` or `store` (a name, created if new), neither for a size sold everywhere, `amount?`, `unit?` (the product's base unit when left out), `price?` | Offer, `201` |
 | PATCH | `/product-offers/{id}` | `store_id?`, `store?`, `amount?`, `unit?`, `price?` | Offer |
 | DELETE | `/product-offers/{id}` | | `204` |
@@ -349,7 +349,14 @@ to signed-in users; its content is never returned.
 - **Conversion:** `{id, unit: Unit, amount_in_base, status, source}`: one
   `unit` of the product equals `amount_in_base` of its base unit. An
   `amount_in_base` of `null` states that the unit cannot be converted for
-  this product, as with pieces of fruit that vary in weight.
+  this product. Every product states a conversion for grams or
+  milliliters (the one its base unit is not), tablespoons, teaspoons,
+  pinches and pieces, next to the units its recipes use. A `source` of
+  `rule` marks units that never convert and take no amount: pieces of a
+  product sold by weight or volume, and weights, volumes and spoons of a
+  product sold by the piece. Nothing is assumed where a conversion is
+  missing. `PATCH /products/{id}` with a new `base_unit` discards the
+  conversions and asks the AI again.
 - **Offer:** `{id, store_id, store, amount, unit, price}`: a package the
   product is sold in. `amount` and `unit` are its size as the shelf label
   states it, `unit` being one that measures what the product is bought by

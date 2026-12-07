@@ -439,6 +439,7 @@ export default {
         pantryStaple: 'Grundvorrat: wird nicht gewogen, gilt als da, bis es zur Neige geht',
         stapleUnconfirmed: 'Gilt erst, wenn das Produkt bestätigt ist. Bis dahin wird es normal eingekauft.',
         notConvertible: 'nicht umrechenbar',
+        neverConverted: 'wird nie umgerechnet',
         toolsTab: 'Hilfsmittel',
         conversions: 'Umrechnungen ({unit})',
         addConversion: 'Einheit hinzufügen',

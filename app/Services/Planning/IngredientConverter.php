@@ -2,7 +2,6 @@
 
 namespace App\Services\Planning;
 
-use App\Enums\BaseUnit;
 use App\Enums\ReviewStatus;
 use App\Models\Product;
 use App\Models\ProductConversion;
@@ -19,8 +18,8 @@ class IngredientConverter
 {
     /**
      * Amount in the product's base unit, or null when it cannot be derived:
-     * the quantity is missing, no conversion is known, or the household
-     * marked the unit as not convertible for the product.
+     * the quantity is missing, no conversion is known, the unit is marked
+     * as not convertible for the product, or pieces meet a weight or volume.
      */
     public function convert(RecipeIngredient $ingredient): ?ConvertedAmount
     {
@@ -36,6 +35,10 @@ class IngredientConverter
             return new ConvertedAmount($quantity * ($unit->factor_to_base ?? 1), false);
         }
 
+        if ($product->base_unit->neverConverts($unit)) {
+            return null;
+        }
+
         $conversion = $this->findConversion($product, $unit);
 
         if ($conversion?->amount_in_base === null && $conversion !== null) {
@@ -47,10 +50,6 @@ class IngredientConverter
                 $quantity * $conversion->amount_in_base * $this->factorWithinDimension($conversion->unit, $unit),
                 $conversion->status === ReviewStatus::Suggested,
             );
-        }
-
-        if ($this->isMassVolumeMismatch($product->base_unit, $unit)) {
-            return new ConvertedAmount($quantity * $unit->factor_to_base, true);
         }
 
         return null;
@@ -88,14 +87,5 @@ class IngredientConverter
         }
 
         return $unit->factor_to_base / $conversionUnit->factor_to_base;
-    }
-
-    /**
-     * Whether a mass is given for a product counted by volume or vice versa.
-     * Without a density one gram is assumed to equal one milliliter.
-     */
-    private function isMassVolumeMismatch(BaseUnit $baseUnit, ?Unit $unit): bool
-    {
-        return $baseUnit !== BaseUnit::Piece && $unit?->factor_to_base !== null;
     }
 }

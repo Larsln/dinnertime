@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\StoreSection;
 use App\Models\Unit;
 use App\Services\Catalog\ConversionGaps;
+use App\Services\Catalog\FixedConversions;
 use App\Support\ProductIcons;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ class ProductEnricher
     public function __construct(
         private readonly GeminiClient $gemini,
         private readonly ConversionGaps $gaps,
+        private readonly FixedConversions $fixed,
     ) {}
 
     /**
@@ -29,7 +31,9 @@ class ProductEnricher
      */
     public function enrich(Product $product): void
     {
-        $units = $this->gaps->unitsWithoutConversion($product);
+        $units = $product->status === ReviewStatus::Suggested
+            ? $this->gaps->candidates($product)
+            : $this->gaps->unitsWithoutConversion($product);
         $prompt = new ProductEnrichmentPrompt($product, $units);
 
         $suggestion = $this->gemini->generate(
@@ -40,6 +44,7 @@ class ProductEnricher
 
         DB::transaction(function () use ($product, $units, $suggestion) {
             $this->applyDetails($product, $suggestion);
+            $this->fixed->settle($product);
             $this->applyConversions($product, $units, $suggestion['conversions'] ?? []);
         });
     }
@@ -85,25 +90,26 @@ class ProductEnricher
     }
 
     /**
-     * Store conversions for the units that do not measure the base unit.
-     * A missing amount records that the unit cannot be converted.
+     * Store a conversion for every unit that was asked for and that the
+     * base unit neither measures itself nor settles by rule. A missing
+     * amount records that the unit cannot be converted, which also holds
+     * for units the answer leaves out, so every product states the same
+     * set of units.
      *
      * @param  Collection<int, Unit>  $units
      * @param  list<array{unit: string, amount: float|int|null}>  $conversions
      */
     private function applyConversions(Product $product, Collection $units, array $conversions): void
     {
-        $unitsByLabel = $units->keyBy(ProductEnrichmentPrompt::unitLabel(...));
+        $amounts = array_column($conversions, 'amount', 'unit');
 
-        foreach ($conversions as $conversion) {
-            $unit = $unitsByLabel->get($conversion['unit']);
+        foreach ($units as $unit) {
+            $amount = $amounts[ProductEnrichmentPrompt::unitLabel($unit)] ?? null;
 
-            $amount = $conversion['amount'] ?? null;
-
-            if ($unit !== null && ($amount === null || $amount > 0) && ! $product->base_unit->isMeasuredBy($unit)) {
+            if (! $product->base_unit->isMeasuredBy($unit) && ! $this->fixed->isLocked($product, $unit)) {
                 $product->conversions()->firstOrCreate(
                     ['unit_id' => $unit->id],
-                    ['amount_in_base' => $amount === null ? null : round($amount, 3), 'status' => ReviewStatus::Suggested, 'source' => ValueSource::Ai],
+                    ['amount_in_base' => $amount > 0 ? round($amount, 3) : null, 'status' => ReviewStatus::Suggested, 'source' => ValueSource::Ai],
                 );
             }
         }

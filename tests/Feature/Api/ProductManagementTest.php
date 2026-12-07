@@ -152,16 +152,42 @@ class ProductManagementTest extends TestCase
             ->assertJsonPath('data.status', 'confirmed')
             ->assertJsonPath('data.source', 'user');
 
-        $piece = Unit::firstWhere('key', 'piece');
-        $this->putJson("/api/v1/products/{$flour->id}/conversions/{$piece->id}", ['amount_in_base' => null])
+        $bunch = Unit::firstWhere('key', 'bunch');
+        $this->putJson("/api/v1/products/{$flour->id}/conversions/{$bunch->id}", ['amount_in_base' => null])
             ->assertCreated()
             ->assertJsonPath('data.amount_in_base', null)
             ->assertJsonPath('data.status', 'confirmed');
-        $this->putJson("/api/v1/products/{$flour->id}/conversions/{$piece->id}", [])->assertUnprocessable();
-        $this->deleteJson("/api/v1/products/{$flour->id}/conversions/{$piece->id}")->assertNoContent();
+        $this->putJson("/api/v1/products/{$flour->id}/conversions/{$bunch->id}", [])->assertUnprocessable();
+        $this->deleteJson("/api/v1/products/{$flour->id}/conversions/{$bunch->id}")->assertNoContent();
 
         $this->deleteJson("/api/v1/products/{$flour->id}/conversions/{$spoon->id}")->assertNoContent();
-        $this->assertSame(0, $flour->conversions()->count());
+        $this->assertSame(['piece'], $flour->conversions()->with('unit')->get()->pluck('unit.key')->all());
+    }
+
+    public function test_pieces_take_no_amount_for_products_sold_by_weight(): void
+    {
+        $onion = $this->product('Zwiebel');
+        $egg = $this->product('Ei', attributes: ['base_unit' => 'piece']);
+        $piece = Unit::firstWhere('key', 'piece');
+        $gram = Unit::firstWhere('key', 'gram');
+
+        $this->putJson("/api/v1/products/{$onion->id}/conversions/{$piece->id}", ['amount_in_base' => 120])->assertUnprocessable();
+        $this->putJson("/api/v1/products/{$egg->id}/conversions/{$gram->id}", ['amount_in_base' => 0.02])->assertUnprocessable();
+        $this->putJson("/api/v1/products/{$onion->id}/conversions/{$piece->id}", ['amount_in_base' => null])->assertCreated();
+    }
+
+    public function test_a_new_base_unit_discards_the_conversions(): void
+    {
+        $juice = $this->product('Saft');
+        $this->convert($juice, 'tablespoon', 15);
+        $this->settle($juice);
+
+        $this->patchJson("/api/v1/products/{$juice->id}", ['base_unit' => 'piece'])->assertOk();
+
+        $conversions = $juice->conversions()->with('unit')->get();
+        $this->assertEqualsCanonicalizing(['gram', 'milliliter', 'tablespoon', 'teaspoon', 'pinch'], $conversions->pluck('unit.key')->all());
+        $this->assertSame([null], $conversions->pluck('amount_in_base')->unique()->all());
+        Queue::assertPushed(EnrichProduct::class, fn (EnrichProduct $job) => $job->product->is($juice));
     }
 
     public function test_it_manages_aliases(): void

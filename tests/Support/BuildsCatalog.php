@@ -9,6 +9,8 @@ use App\Models\Product;
 use App\Models\Recipe;
 use App\Models\Tag;
 use App\Models\Unit;
+use App\Services\Catalog\ConversionGaps;
+use App\Services\Catalog\FixedConversions;
 
 /**
  * Helpers for building products and recipes in planning tests.
@@ -65,5 +67,18 @@ trait BuildsCatalog
             'status' => $status,
             'source' => ValueSource::Ai,
         ]);
+    }
+
+    /**
+     * State a conversion for every unit a product has to state one for, so
+     * nothing is left to ask the AI.
+     */
+    protected function settle(Product $product): void
+    {
+        app(FixedConversions::class)->settle($product);
+
+        foreach (app(ConversionGaps::class)->unitsWithoutConversion($product) as $unit) {
+            $product->conversions()->create(['unit_id' => $unit->id, 'amount_in_base' => null, 'status' => ReviewStatus::Confirmed, 'source' => ValueSource::User]);
+        }
     }
 }

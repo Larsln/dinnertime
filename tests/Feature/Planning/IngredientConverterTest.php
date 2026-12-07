@@ -32,20 +32,33 @@ class IngredientConverterTest extends TestCase
         $this->assertFalse($amount->approximate);
     }
 
-    public function test_it_uses_the_product_conversion_for_spoons_and_pieces(): void
+    public function test_it_uses_the_product_conversion_for_spoons_and_cans(): void
     {
         $flour = $this->product('Mehl');
         $this->convert($flour, 'tablespoon', 10);
-        $onion = $this->product('Zwiebel');
-        $this->convert($onion, 'piece', 100, ReviewStatus::Suggested);
+        $tomatoes = $this->product('Tomaten');
+        $this->convert($tomatoes, 'can', 400, ReviewStatus::Suggested);
 
         $spoons = $this->convertLine($this->recipe('A', [[$flour, 3, 'tablespoon']]));
-        $pieces = $this->convertLine($this->recipe('B', [[$onion, 2]]));
+        $cans = $this->convertLine($this->recipe('B', [[$tomatoes, 2, 'can']]));
 
         $this->assertSame(30.0, $spoons->amount);
         $this->assertFalse($spoons->approximate);
-        $this->assertSame(200.0, $pieces->amount);
-        $this->assertTrue($pieces->approximate);
+        $this->assertSame(800.0, $cans->amount);
+        $this->assertTrue($cans->approximate);
+    }
+
+    public function test_pieces_never_convert_into_a_weight_or_back(): void
+    {
+        $onion = $this->product('Zwiebel');
+        $this->convert($onion, 'piece', 100);
+        $egg = $this->product('Ei', attributes: ['base_unit' => BaseUnit::Piece]);
+        $this->convert($egg, 'gram', 0.017);
+
+        $this->assertNull($this->convertLine($this->recipe('A', [[$onion, 2]])));
+        $this->assertNull($this->convertLine($this->recipe('B', [[$onion, 2, 'piece']])));
+        $this->assertNull($this->convertLine($this->recipe('C', [[$egg, 100, 'gram']])));
+        $this->assertNull($this->convertLine($this->recipe('D', [[$egg, 0.1, 'liter']])));
     }
 
     public function test_it_counts_pieces_of_products_sold_by_the_piece(): void
@@ -67,12 +80,9 @@ class IngredientConverterTest extends TestCase
         $this->assertFalse($amount->approximate);
     }
 
-    public function test_it_assumes_water_density_without_a_conversion(): void
+    public function test_it_assumes_no_density_without_a_conversion(): void
     {
-        $amount = $this->convertLine($this->recipe('A', [[$this->product('Sahne'), 200, 'milliliter']]));
-
-        $this->assertSame(200.0, $amount->amount);
-        $this->assertTrue($amount->approximate);
+        $this->assertNull($this->convertLine($this->recipe('A', [[$this->product('Sahne'), 200, 'milliliter']])));
     }
 
     public function test_it_respects_units_marked_as_not_convertible(): void

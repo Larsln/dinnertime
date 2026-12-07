@@ -10,4 +10,5 @@ enum ValueSource: string
     case Ai = 'ai';
     case User = 'user';
     case Import = 'import';
+    case Rule = 'rule';
 }

@@ -154,6 +154,7 @@ class ShoppingListTest extends TestCase
     public function test_it_flags_amounts_based_on_unconfirmed_conversions(): void
     {
         $cream = $this->product('Sahne', [200]);
+        $this->convert($cream, 'milliliter', 1.01, ReviewStatus::Suggested);
         $this->plan('2026-11-16', $this->recipe('Soße', [[$cream, 100, 'milliliter']]));
 
         $this->createList()->assertJsonPath('data.items.0.is_approximate', true);

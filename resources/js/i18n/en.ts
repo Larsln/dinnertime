@@ -431,6 +431,7 @@ const messages: typeof de = {
         stapleUnconfirmed:
             'Only counts once the product is confirmed. Until then it is shopped for as usual.',
         notConvertible: 'cannot be converted',
+        neverConverted: 'is never converted',
         toolsTab: 'Tools',
         conversions: 'Conversions ({unit})',
         addConversion: 'Add unit',

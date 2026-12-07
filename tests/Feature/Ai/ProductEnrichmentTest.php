@@ -55,14 +55,16 @@ class ProductEnrichmentTest extends TestCase
         $this->assertSame(ReviewStatus::Suggested, $cream->status);
         $this->assertCount(0, $cream->offers);
         $this->assertEquals(
-            ['tablespoon' => 15, 'gram' => 0.99, 'tub' => null],
+            ['tablespoon' => 15, 'gram' => 0.99, 'tub' => null, 'teaspoon' => null, 'pinch' => null, 'piece' => null],
             $cream->conversions->pluck('amount_in_base', 'unit.key')->all(),
         );
-        $this->assertSame(ReviewStatus::Suggested, $cream->conversions->first()->status);
-        $this->assertSame(ValueSource::Ai, $cream->conversions->first()->source);
+        $spoon = $cream->conversions->firstWhere('unit.key', 'tablespoon');
+        $this->assertSame(ReviewStatus::Suggested, $spoon->status);
+        $this->assertSame(ValueSource::Ai, $spoon->source);
+        $this->assertSame(ValueSource::Rule, $cream->conversions->firstWhere('unit.key', 'piece')->source);
 
         Http::assertSent(fn (Request $request) => str_contains($request['contents'][0]['parts'][0]['text'], '"Sahne"')
-            && $request['generationConfig']['responseSchema']['properties']['conversions']['items']['properties']['unit']['enum'] === ['gram', 'milliliter', 'tablespoon', 'tub']);
+            && $request['generationConfig']['responseSchema']['properties']['conversions']['items']['properties']['unit']['enum'] === ['gram', 'milliliter', 'tablespoon', 'teaspoon', 'pinch', 'tub']);
     }
 
     public function test_it_keeps_what_a_user_confirmed(): void
@@ -87,7 +89,43 @@ class ProductEnrichmentTest extends TestCase
         $this->assertFalse($rice->is_pantry_staple);
         $this->assertNull($rice->shelf_life_opened_days);
         $this->assertEquals([500], $rice->offers->pluck('amount')->all());
-        $this->assertEquals(['tablespoon' => 12, 'piece' => 180], $rice->conversions->pluck('amount_in_base', 'unit.key')->all());
+        $this->assertEquals(
+            ['tablespoon' => 12, 'piece' => null, 'milliliter' => null, 'teaspoon' => null, 'pinch' => null],
+            $rice->conversions->pluck('amount_in_base', 'unit.key')->all(),
+        );
+    }
+
+    public function test_products_counted_in_pieces_are_not_asked_for_weights(): void
+    {
+        $egg = $this->product('Ei', attributes: ['base_unit' => BaseUnit::Piece]);
+        $this->recipe('Rührei', [[$egg, 3], [$egg, 100, 'gram'], [$egg, 1, 'packet']]);
+        $this->fakeSuggestion([
+            'icon' => null,
+            'store_section' => 'chilled',
+            'base_unit' => 'piece',
+            'is_pantry_staple' => false,
+            'shelf_life_opened_days' => null,
+            'conversions' => [['unit' => 'packet', 'amount' => 10]],
+        ]);
+
+        EnrichProduct::dispatchSync($egg);
+
+        $this->assertEquals(
+            ['gram' => null, 'milliliter' => null, 'tablespoon' => null, 'teaspoon' => null, 'pinch' => null, 'packet' => 10],
+            $egg->conversions()->with('unit')->get()->pluck('amount_in_base', 'unit.key')->all(),
+        );
+        Http::assertSent(fn (Request $request) => $request['generationConfig']['responseSchema']['properties']['conversions']['items']['properties']['unit']['enum'] === ['packet']);
+    }
+
+    public function test_it_settles_the_rules_without_an_api_key(): void
+    {
+        config(['services.gemini.key' => null]);
+        $onion = $this->product('Zwiebel');
+
+        EnrichProduct::dispatchSync($onion);
+
+        $this->assertSame(['piece'], $onion->conversions()->with('unit')->get()->pluck('unit.key')->all());
+        Http::assertNothingSent();
     }
 
     public function test_it_does_nothing_without_an_api_key(): void
@@ -101,14 +139,17 @@ class ProductEnrichmentTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_the_command_queues_products_that_were_never_enriched(): void
+    public function test_the_command_queues_products_that_lack_something(): void
     {
         Queue::fake();
         $rice = $this->product('Reis');
         $cream = $this->product('Sahne', attributes: ['enriched_at' => now()]);
+        $this->settle($cream);
+        $oil = $this->product('Öl', attributes: ['enriched_at' => now()]);
 
         $this->artisan('products:enrich')->assertSuccessful();
-        Queue::assertPushed(EnrichProduct::class, 1);
+        Queue::assertPushed(EnrichProduct::class, 2);
+        Queue::assertPushed(EnrichProduct::class, fn (EnrichProduct $job) => $job->product->is($oil));
         Queue::assertPushed(EnrichProduct::class, fn (EnrichProduct $job) => $job->product->is($rice));
 
         $this->artisan('products:enrich --all')->assertSuccessful();

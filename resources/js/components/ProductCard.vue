@@ -33,14 +33,18 @@ import TextField from '@/components/ui/TextField.vue';
  * is loaded again because a package size was added.
  *
  * Suggested values can be corrected and are confirmed together with one
- * tap. A unit can be marked as not convertible, for products whose single
- * items vary too much. Duplicates can be merged into another product.
+ * tap. A unit can be marked as not convertible, and units a rule settles,
+ * such as pieces of a product sold by weight, are shown without a choice.
+ * A new base unit makes the server start the conversions over, so the
+ * rows of the old one are not sent. Duplicates can be merged into another
+ * product.
  */
 interface ConversionRow {
     unitId: number;
     unitName: string;
     amount: number | null;
     isConvertible: boolean;
+    isLocked: boolean;
 }
 
 const props = defineProps<{ product: Product }>();
@@ -99,6 +103,7 @@ function load(product: Product): void {
         unitName: entry.unit.name,
         amount: entry.amount_in_base,
         isConvertible: entry.amount_in_base !== null,
+        isLocked: entry.source === 'rule',
     }));
     snapshot.value = draft();
 }
@@ -137,7 +142,13 @@ function addConversion(): void {
     const unit = units.value.find((candidate) => candidate.id === newUnitId.value);
 
     if (unit) {
-        conversions.value.push({ unitId: unit.id, unitName: unit.name, amount: null, isConvertible: true });
+        conversions.value.push({
+            unitId: unit.id,
+            unitName: unit.name,
+            amount: null,
+            isConvertible: true,
+            isLocked: false,
+        });
         newUnitId.value = null;
     }
 }
@@ -150,7 +161,11 @@ async function saveConversions(): Promise<void> {
         await productsApi.removeConversion(props.product.id, entry.unit.id);
     }
 
-    for (const row of conversions.value.filter((candidate) => candidate.amount || !candidate.isConvertible)) {
+    const rows = conversions.value.filter(
+        (candidate) => !candidate.isLocked && (candidate.amount || !candidate.isConvertible),
+    );
+
+    for (const row of rows) {
         const before = original.find((candidate) => candidate.unit.id === row.unitId);
         const amount = row.isConvertible ? row.amount : null;
 
@@ -181,7 +196,10 @@ const save = useMutation({
             buy_as_id: details.buyAs?.id ?? null,
             generic_id: details.generic?.id ?? null,
         });
-        await saveConversions();
+
+        if (details.baseUnit === props.product.base_unit) {
+            await saveConversions();
+        }
 
         if (confirm) {
             await productsApi.confirm(props.product.id);
@@ -295,25 +313,30 @@ const remove = useMutation({
                     class="mb-2 flex items-center gap-2"
                 >
                     <span class="flex-1 text-sm text-ink">1 {{ row.unitName }} =</span>
-                    <NumberField
-                        v-if="row.isConvertible"
-                        v-model="row.amount"
-                        class="w-28"
-                        :placeholder="baseUnitLabel"
-                    />
-                    <CheckboxField
-                        :model-value="!row.isConvertible"
-                        :label="t('products.notConvertible')"
-                        @update:model-value="(checked) => (row.isConvertible = !checked)"
-                    />
-                    <AppButton
-                        size="icon"
-                        variant="ghost"
-                        :aria-label="t('common.delete')"
-                        @click="conversions.splice(index, 1)"
-                    >
-                        <Trash2 class="size-4" />
-                    </AppButton>
+                    <span v-if="row.isLocked" class="text-sm text-ink-muted">
+                        {{ t('products.neverConverted') }}
+                    </span>
+                    <template v-else>
+                        <NumberField
+                            v-if="row.isConvertible"
+                            v-model="row.amount"
+                            class="w-28"
+                            :placeholder="baseUnitLabel"
+                        />
+                        <CheckboxField
+                            :model-value="!row.isConvertible"
+                            :label="t('products.notConvertible')"
+                            @update:model-value="(checked) => (row.isConvertible = !checked)"
+                        />
+                        <AppButton
+                            size="icon"
+                            variant="ghost"
+                            :aria-label="t('common.delete')"
+                            @click="conversions.splice(index, 1)"
+                        >
+                            <Trash2 class="size-4" />
+                        </AppButton>
+                    </template>
                 </div>
                 <div class="flex gap-2">
                     <SelectField

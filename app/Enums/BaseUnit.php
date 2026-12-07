@@ -26,4 +26,17 @@ enum BaseUnit: string
             self::Piece => $unit === null || $unit->key === Unit::PIECE_KEY,
         };
     }
+
+    /**
+     * Whether quantities in the unit can never be converted into this base
+     * unit: single items vary too much to be told in a weight or a volume,
+     * in either direction. A missing unit counts pieces.
+     */
+    public function neverConverts(?Unit $unit): bool
+    {
+        return match ($this) {
+            self::Gram, self::Milliliter => $unit === null || $unit->key === Unit::PIECE_KEY,
+            self::Piece => in_array($unit?->kind, [UnitKind::Mass, UnitKind::Volume], true),
+        };
+    }
 }

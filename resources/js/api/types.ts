@@ -1,6 +1,6 @@
 export type BaseUnit = 'g' | 'ml' | 'piece';
 export type ReviewStatus = 'suggested' | 'confirmed';
-export type ValueSource = 'ai' | 'user' | 'import';
+export type ValueSource = 'ai' | 'user' | 'import' | 'rule';
 export type TagType = 'meal' | 'tag';
 export type CourseKey =
     'starter' | 'soup' | 'salad' | 'main' | 'side' | 'dessert' | 'baking' | 'snack' | 'drink';

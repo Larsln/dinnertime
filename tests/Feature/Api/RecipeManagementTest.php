@@ -34,6 +34,7 @@ class RecipeManagementTest extends TestCase
     public function test_it_creates_a_recipe_with_all_parts(): void
     {
         $flour = $this->product('Mehl', attributes: ['enriched_at' => now()]);
+        $this->settle($flour);
         $onion = $this->product('Zwiebel', attributes: ['enriched_at' => now()]);
         $dinner = Tag::where('type', TagType::Meal)->where('key', 'dinner')->value('id');
         $oven = Tool::create(['name' => 'Backofen']);

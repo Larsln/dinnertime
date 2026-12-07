@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
 final readonly class ProductEnrichmentPrompt
 {
     /**
-     * @param  Collection<int, Unit>  $units  Recipe units that need a conversion for the product.
+     * @param  Collection<int, Unit>  $units  Units that need a conversion for the product.
      */
     public function __construct(
         private Product $product,
@@ -42,7 +42,7 @@ final readonly class ProductEnrichmentPrompt
         ];
 
         if ($units !== '') {
-            $lines[] = "- conversions: for each of these recipe units, the amount of the product in the base unit that one unit corresponds to: {$units}. Use null where no fixed amount exists because single items vary too much.";
+            $lines[] = "- conversions: for each of these units, the amount of the product in the base unit that one unit corresponds to: {$units}. Give a typical value wherever the unit can sensibly measure the product, such as the weight of one milliliter or of one level tablespoon. Use null only where the unit makes no sense for the product or the amount varies too much to name one.";
         }
 
         return implode("\n", $lines);
